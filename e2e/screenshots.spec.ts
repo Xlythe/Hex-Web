@@ -304,6 +304,8 @@ test('online game and chat pages', async ({ page }) => {
   await page.getByLabel('Message your opponent').fill('Good luck!');
   await page.getByRole('button', {name: 'Send message'}).click();
   await expect(page.getByRole('log')).toContainText('Good luck!');
+  const sentMessage = page.getByRole('article').filter({hasText: 'Good luck!'});
+  await expect(sentMessage.locator('small')).toHaveText('12:00 PM');
   await screenshot(page, 'game-chat');
 });
 
