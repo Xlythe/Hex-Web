@@ -236,7 +236,7 @@
 }
 
 .hex-wheel { user-select: none; }
-.hex-wheel-art { display: block; transition-property: transform; transition-timing-function: cubic-bezier(.17,.7,.3,1); }
+.hex-wheel-art { display: block; transition-property: transform; transition-timing-function: cubic-bezier(.333333,.666667,.666667,1); }
 .hex-wheel-center { pointer-events: none; }
 .wheel-sector { cursor: pointer; outline: none; }
 .wheel-sector text { font: 600 12px Roboto, sans-serif; fill: white; pointer-events: none; }
