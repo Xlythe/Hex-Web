@@ -1,0 +1,44 @@
+import { expect, test } from '@playwright/test';
+
+function luminance(rgb: string): number {
+  const [r, g, b] = rgb.match(/\d+/g)!.map(channel => {
+    const value = Number(channel) / 255;
+    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`clock and player labels are readable in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(mode => {
+      localStorage.setItem('hexGameThemeMode', mode);
+      localStorage.setItem('hexPlayer2ControlType', 'human');
+      localStorage.setItem('hexGameTimerSettings', JSON.stringify({mode: 'perGame', durationPerGame: 300, incrementSeconds: 5}));
+    }, theme);
+    await page.goto('/');
+    await page.getByRole('button', {name: 'Play', exact: true}).press('Enter');
+    await expect(page.locator('.hex-wheel')).toBeHidden();
+    const clock = page.getByRole('timer');
+    await expect(clock).toBeVisible();
+    const background = luminance(await clock.evaluate(e => getComputedStyle(e).backgroundColor));
+    const colors = await clock.locator('span').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).color));
+    expect(colors.length).toBeGreaterThanOrEqual(4);
+    for (const color of colors) {
+      const ink = luminance(color);
+      expect((Math.max(ink, background) + .05) / (Math.min(ink, background) + .05)).toBeGreaterThanOrEqual(4.5);
+    }
+    const actions = page.getByRole('group', {name: 'Game actions'});
+    const centers = await actions.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+      const rect = button.getBoundingClientRect();
+      return {x: rect.x, y: rect.y + rect.height / 2};
+    }));
+    const music = centers[centers.length - 1];
+    expect(Math.abs(music.y - centers[0].y)).toBeLessThan(2);
+    expect(music.x - centers[0].x).toBeGreaterThan(100);
+    const settings = page.getByRole('button', {name: 'Open Settings'});
+    await settings.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeFocused();
+  });
+}

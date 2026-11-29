@@ -298,10 +298,10 @@ const WaitingRoomScreen: React.FC = () => {
   // --- Main Component Render ---
   return (
     <div className="p-4 md:p-6 space-y-4 h-full flex flex-col text-theme-text-primary dark:text-theme-icon-dark">
-      <label className="block px-4">Room code <input aria-label="Room code" readOnly value={onlineGameServer + ':' + onlineGameSessionId} onFocus={e => e.target.select()} /></label>
+      <label className="waiting-room-code">Room code <input aria-label="Room code" readOnly value={onlineGameServer + ':' + onlineGameSessionId} onFocus={e => e.target.select()} /></label>
       {waitingRoomError && <p className="text-center text-red-500 dark:text-red-400 p-2 bg-red-100 dark:bg-red-900/50 rounded-md">{waitingRoomError}</p>}
 
-      <div className="p-3 bg-theme-divider-light dark:bg-theme-divider-dark rounded-lg shadow">
+      <div className="room-settings-sheet waiting-settings">
         <h3 className="text-lg font-semibold mb-3">Game Settings</h3>
         {canEditRules && <fieldset disabled={!canInteractGlobally}>
           <legend>Your color</legend>
@@ -336,10 +336,10 @@ const WaitingRoomScreen: React.FC = () => {
                   disabled={!canInteractGlobally}
                   className="form-checkbox h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-gray-700"
                 />
-                <span className="text-sm">{gameOptions?.scored === '1' ? "Yes (Scored)" : "No (Unscored)"}</span>
+                <span className="text-sm">{gameOptions?.scored === '1' ? "Yes" : "No"}</span>
               </label>
             ) : (
-              <p className={`text-sm pt-1.5 `}>{gameOptions?.scored === '1' ? "Yes (Scored)" : "No (Unscored)"}</p>
+              <p className={`text-sm pt-1.5 `}>{gameOptions?.scored === '1' ? "Yes" : "No"}</p>
             )}
           </div>
 

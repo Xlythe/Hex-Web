@@ -151,12 +151,23 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   }, [isOpen, player2ControlType, settingsInputSize, onSettingsInputSizeChange]);
 
 
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    if (!isOpen || !dialog.current) return;
+    const panel = dialog.current;
+    const trigger = document.activeElement;
+    panel.showModal();
+    return () => {
+      panel.close();
+      if (trigger instanceof HTMLElement || trigger instanceof SVGElement) trigger.focus({preventScroll: true});
+    };
+  }, [isOpen]);
   if (!isOpen) return null;
 
   const textInputBaseClasses = "mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 disabled:opacity-50 disabled:bg-gray-100 dark:disabled:bg-gray-700";
   const labelBaseClasses = "block text-sm font-medium text-theme-text-primary dark:text-theme-icon-dark";
-  const sectionClasses = "mb-4"; 
-  const fieldsetClasses = "mt-2 space-y-2"; 
+  const sectionClasses = "settings-group";
+  const fieldsetClasses = "settings-choices";
   const sectionTitleClasses = "text-lg font-semibold text-theme-text-primary dark:text-theme-icon-dark";
   const collapsibleButtonClasses = "w-full flex justify-between items-center text-left py-2 focus:outline-none";
   const playerProfileBlockClasses = "border border-theme-divider-light dark:border-theme-divider-dark rounded-md mb-3 flex p-0"; 
@@ -184,22 +195,17 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
-      role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" onClick={onClose}
-    >
-      <div
-        className="bg-theme-card-bg-light dark:bg-theme-card-bg-dark p-6 rounded-lg shadow-xl max-w-lg w-full text-theme-text-primary dark:text-theme-icon-dark overflow-y-auto max-h-[90vh] scrollbar-thin scrollbar-thumb-gray-400 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-between items-center mb-6">
+    <dialog ref={dialog} className="settings-dialog" aria-labelledby="settings-modal-title"
+      onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="settings-sheet">
+        <div className="settings-heading">
           <h2 id="settings-modal-title" className="text-2xl font-bold">Game Settings</h2>
           <button onClick={onClose} aria-label="Close settings" className="p-1 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark transition-colors focus:outline-none focus:ring-0">
             <CloseIcon className="w-6 h-6" />
           </button>
         </div>
 
-        <div className="space-y-1"> 
+        <div className="settings-content overflow-y-auto">
           <div className={sectionClasses}>
             <button type="button" onClick={() => setIsGameSetupOpen(!isGameSetupOpen)} className={collapsibleButtonClasses} aria-expanded={isGameSetupOpen} aria-controls="game-setup-content">
               <h3 className={sectionTitleClasses}>Game Setup</h3>
@@ -345,7 +351,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                 <h4 className="text-md font-semibold text-theme-text-primary dark:text-theme-icon-dark">Player 2</h4>
                                 <fieldset>
                                     <legend className={`${labelBaseClasses} mb-1`}>Control</legend>
-                                    <div className="flex space-x-4 mt-1">
+                                    <div className="settings-choices">
                                         {(Object.values(PlayerControlType) as PlayerControlType[]).map(type => (
                                             <label key={type} className="flex items-center space-x-1 cursor-pointer">
                                                 <input type="radio" name="player2ControlType" value={type} checked={player2ControlType === type}
@@ -373,7 +379,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                 {isPlayer2Ai && (
                                     <fieldset className="mt-2">
                                         <legend className={`${labelBaseClasses} mb-1`}>AI Difficulty</legend>
-                                        <div className="flex flex-wrap gap-3 mt-1">
+                                        <div className="settings-choices">
                                             {(Object.values(AiDifficulty) as AiDifficulty[]).map(level => (
                                                 <label key={level} className="flex items-center space-x-1 cursor-pointer">
                                                     <input type="radio" name="aiDifficulty" value={level} checked={aiDifficulty === level} onChange={onAiDifficultyChange} className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark" />
@@ -395,7 +401,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                 )}
             </div>
           
-           <div className={`${sectionClasses} border-t border-theme-divider-light dark:border-theme-divider-dark pt-4`}>
+           <div className={sectionClasses}>
                 <button type="button" onClick={() => setIsAppearanceOpen(!isAppearanceOpen)} className={collapsibleButtonClasses} aria-expanded={isAppearanceOpen} aria-controls="appearance-content">
                     <h3 className={sectionTitleClasses}>Appearance</h3>
                      <ChevronDownIcon className={`w-5 h-5 transform transition-transform duration-200 ${isAppearanceOpen ? 'rotate-180' : 'rotate-0'} text-theme-icon-light dark:text-theme-icon-dark`} />
@@ -457,7 +463,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
           )}
         </div>
 
-        <div className="mt-8 pt-5 border-t border-theme-divider-light dark:border-theme-divider-dark flex justify-end space-x-3">
+        <div className="settings-actions">
           <button
             type="button" onClick={onClose}
             className="px-4 py-2 text-sm font-medium rounded-lg shadow-sm border border-gray-300 dark:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700 text-theme-text-primary dark:text-theme-icon-dark transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-yellow-500 dark:focus:ring-offset-theme-card-bg-dark"
@@ -472,7 +478,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 

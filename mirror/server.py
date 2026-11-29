@@ -23,13 +23,26 @@ from xml.etree import ElementTree as ET
 DB_PATH = os.environ.get("HEX_MIRROR_DB", "/data/hex.sqlite3")
 PORT = int(os.environ.get("PORT", "8997"))
 SERVER = "hex1"
-COLORS = {"#ef4444": "red", "#3b82f6": "blue", "#22c55e": "green", "#eab308": "yellow",
-          "#a855f7": "purple", "#f97316": "orange", "#ec4899": "pink"}
+COLORS = {"#cc5c57": "red", "#4ba5e2": "blue", "#93b53d": "green", "#e3bd00": "yellow",
+          "#5f6ec2": "indigo", "#f48935": "orange", "#c56b99": "rose"}
+
+
+LEGACY_COLORS = dict(zip(("#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#f97316", "#ec4899"), COLORS))
+
+
+def duration(seconds):
+    for unit, length in (("hour", 3600), ("minute", 60), ("second", 1)):
+        if seconds % length == 0:
+            amount = seconds // length
+            return f"{amount} {unit}{'' if amount == 1 else 's'}"
 
 
 def room_options(current):
     # Supply the same seat defaults to both clients, including rooms from older versions.
-    return {"rulesRevision": 0, "color1": "#ef4444", "color2": "#3b82f6", **json.loads(current["options"])}
+    options = {"rulesRevision": 0, "color1": "#cc5c57", "color2": "#4ba5e2", **json.loads(current["options"])}
+    for key in ("color1", "color2"):
+        options[key] = LEGACY_COLORS.get(options[key], options[key])
+    return options
 
 MAX_BODY = 8192
 TRUST_PROXY_IP = os.environ.get("HEX_TRUST_PROXY_IP") == "1"
@@ -371,6 +384,7 @@ def command(db, values):
         updated = {**options, "boardSize": size, "timerTotal": total, "timerInc": increment}
         if "color" in values:
             color = values["color"].lower()
+            color = LEGACY_COLORS.get(color, color)
             if color not in COLORS:
                 raise ValueError("Choose an available player color.")
             other_seat = 3 - seat
@@ -387,15 +401,17 @@ def command(db, values):
         if uid != current["owner"] and updated["private"] != options["private"]:
             raise ValueError("Only the host can change room visibility.")
         if updated != options:
-            labels = {f"color{seat}": f"player {seat} color {COLORS[updated[f'color{seat}']]}",
-                      "boardSize": f"board {size}×{size}", "timerTotal": f"clock {total}s",
-                      "timerInc": f"increment {increment}s", "scored": "rated" if updated["scored"] == "1" else "unrated",
-                      "private": "private room" if updated["private"] == "1" else "public room"}
-            changes = ", ".join(label for key, label in labels.items() if options[key] != updated[key])
+            labels = {f"color{seat}": f"chose {COLORS[updated[f'color{seat}']]}",
+                      "boardSize": f"set the board to {size} × {size}",
+                      "timerTotal": f"set the clock to {duration(total)} per player" if total else "turned off the clock",
+                      "timerInc": f"added {duration(increment)} after each move" if increment else "removed the time bonus",
+                      "scored": "made the game rated" if updated["scored"] == "1" else "made the game unrated",
+                      "private": "made the room private" if updated["private"] == "1" else "made the room public"}
+            changes = " and ".join(label for key, label in labels.items() if options[key] != updated[key])
             updated["rulesRevision"] = options["rulesRevision"] + 1
             update_game(db, sid, board_size=size, board="0" * (size * size), options=json.dumps(updated))
             db.execute("UPDATE members SET stat='NONE' WHERE sid=? AND stat='OFFERSTART'", (sid,))
-            emit(db, sid, uid, "OPTIONS", f"{user['name']} changed the rules: {changes}.")
+            emit(db, sid, uid, "OPTIONS", f"{user['name']} {changes}.")
     elif cmd == "START":
         if current["status"] != "INIT" or seat not in (1, 2):
             raise ValueError("Take a seat before starting.")

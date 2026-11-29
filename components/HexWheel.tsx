@@ -1,3 +1,4 @@
+import { COLOR_PALETTE, colorInk } from '../Constants';
 import playIcon from '../icons/native/play.png';
 import settingsIcon from '../icons/native/settings.png';
 import replayIcon from '../icons/native/history.png';
@@ -20,7 +21,7 @@ interface Props {
 }
 
 const sectors = ['play', 'settings', 'online', 'replay', 'help', 'account'];
-const colors = ['#4ba5e2', '#cc5c57', '#5f6ec2', '#e3bd00', '#93b53d', '#f48935'];
+const colors = [1, 0, 4, 3, 2, 5].map(i => COLOR_PALETTE[i]);
 
 interface DragState {
   pointerId: number;
@@ -127,9 +128,9 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
             }
           }}>
           <path className="wheel-wedge" d="M0 0L-75 -129.904H75Z" />
-          <path d="M0 0L-63.45 -109.904" stroke="#d0d0d0" strokeWidth=".8" />
-          <path d="M-75 -129.904H75L63.45 -109.904H-63.45Z" fill={colors[index]} />
-          <text x="0" y="-119" dominantBaseline="central" textAnchor="middle">{action.label}</text>
+          <path d="M0 0L-60.56 -104.904" stroke="#d0d0d0" strokeWidth=".8" />
+          <path d="M-75 -129.904H75L60.56 -104.904H-60.56Z" fill={colors[index]} />
+          <text x="0" y="-115" fill={colorInk(colors[index])} textAnchor="middle">{action.label}</text>
           <image href={icons[action.key]} x="-17" y="-82" width="34" height="34" />
         </g>;
       })}

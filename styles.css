@@ -41,35 +41,21 @@
   background: #303030;
 }
 
-.hex-app-shell:has(.hex-stage) {
-  display: grid;
-  grid-template-columns: minmax(250px, 320px) minmax(0, 760px);
-  align-content: center;
-  align-items: center;
-  gap: 2rem;
-  padding: 2.5rem;
-}
-
 .hex-stage { width: 100%; }
 .hex-home { color: #fff; text-align: center; }
 .hex-home-intro { font-size: 3.1rem; font-weight: 300; letter-spacing: .08em; line-height: 1; }
 .hex-home-subtitle { display: block; margin-top: .55rem; font-size: .75rem; font-weight: 600; letter-spacing: .24em; color: #d5d5d5; }
-.hex-home-rule { display: block; width: 4.5rem; height: .28rem; margin: 0 auto 1.4rem; background: #4ba5e2; transform: skewX(-24deg); }
-.hex-home-rule-bottom { margin: 1.3rem auto 0; background: #cc5c57; }
 .hex-wheel { position: relative; width: min(100%, 320px); aspect-ratio: 300 / 280; margin: 1.5rem auto 0; filter: drop-shadow(12px 16px 0 #232323); transition: transform 0ms cubic-bezier(.15,.7,.25,1); touch-action: none; }
 .hex-wheel-art { width: 100%; height: 100%; }
 .hex-wheel-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #333; font-size: 2.6rem; font-weight: 300; }
 .hex-home-caption { max-width: 15rem; margin: 1.5rem auto 0; font-size: .95rem; color: #d1d1d1; line-height: 1.45; }
 
-.hex-app-shell:has(.hex-stage) > .hex-game-card { width: 100%; max-width: 760px; }
-.hex-app-shell:has(.hex-stage) > :last-child:not(.hex-game-card) { grid-column: 2; }
 
 .hex-game-card {
   background: #303030;
   color: #fff;
   box-shadow: none;
   border-radius: 0;
-  border-top: 7px solid #4a9cd2;
 }
 
 .hex-game-card h1,
@@ -124,8 +110,6 @@
   .hex-board-stage .hex-turn-banner { margin: .35rem 0 .8rem; }
 }
 
-.hex-turn-banner-red { background: #c85b56; }
-.hex-turn-banner-blue { background: #4a9cd2; }
 
 .hex-board {
   background: transparent;
@@ -153,12 +137,10 @@
   .hex-app-shell {
     justify-content: flex-start !important;
   }
-  .hex-app-shell:has(.hex-stage) { align-content: start; grid-template-columns: 240px minmax(0, 1fr); gap: 1rem; padding: .75rem 1rem; }
   .hex-home-intro { font-size: 2rem; }
   .hex-home-subtitle { font-size: .55rem; }
-  .hex-home-rule { margin-bottom: .5rem; }
   .hex-wheel { width: 210px; margin-top: .5rem; }
-  .hex-home-caption, .hex-home-rule-bottom { display: none; }
+  .hex-home-caption { display: none; }
   .hex-game-card > .game-header h1 {
     font-size: 2rem;
   }
@@ -185,9 +167,8 @@
   .hex-stage { max-width: 520px; }
   .hex-home-intro { font-size: 2rem; }
   .hex-home-subtitle { font-size: .55rem; }
-  .hex-home-rule { margin-bottom: .5rem; }
   .hex-wheel { width: min(58vw, 240px); margin-top: .75rem; }
-  .hex-home-caption, .hex-home-rule-bottom { display: none; }
+  .hex-home-caption { display: none; }
 }
 
 .native-menu, .native-account { display: none; }
@@ -207,13 +188,12 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .show-menu .hex-home-intro { display: none; }
   .show-menu .native-player-name { display: block; position: absolute; top: 6%; left: 4%; }
-  .hex-app-shell.show-board:has(.hex-stage) > .hex-game-card { max-width: none; border-top: 0; }
   .show-board .hex-board-stage .hex-turn-banner { position: absolute; inset: 29% 0 auto; height: 37%; margin: 0; }
   .show-board .hex-board-stage .hex-board { margin-left: auto; width: 83%; }
 }
 
 
-.game-actions { display: flex; gap: .3rem; align-items: end; }
+.game-actions { display: flex; width: 100%; gap: .3rem; align-items: center; }
 .game-actions button { display: grid; justify-items: center; align-content: center; gap: .15rem; min-width: 44px; min-height: 44px; padding: .2rem; color: #fff; font-size: .7rem; font-weight: 600; text-transform: uppercase; cursor: pointer; }
 .game-actions img { width: 24px; height: 24px; object-fit: contain; }
 .game-actions button:disabled { opacity: .55; cursor: default; }
@@ -222,14 +202,15 @@
 .hex-app-shell.menu-only:has(.hex-stage) { display: flex; justify-content: center; }
 .menu-only > .hex-game-card { display: none; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .show-board .game-actions { position: absolute; left: 0; bottom: 0; z-index: 2; }
+  .show-board .game-actions { position: absolute; left: 0; bottom: 0; z-index: 2; pointer-events: none; }
+  .show-board .game-actions button { pointer-events: auto; }
 }
 
 .hex-wheel { user-select: none; }
 .hex-wheel-art { display: block; transition-property: transform; transition-timing-function: cubic-bezier(.17,.7,.3,1); }
 .hex-wheel-center { pointer-events: none; }
 .wheel-sector { cursor: pointer; outline: none; }
-.wheel-sector text { fill: white; font: 500 12px Roboto, sans-serif; pointer-events: none; }
+.wheel-sector text { font: 500 12px Roboto, sans-serif; pointer-events: none; }
 .wheel-sector image { pointer-events: none; transform-box: fill-box; transform-origin: center; transition: transform 120ms ease-out; }
 .wheel-wedge { fill: #f1f1f1; transition: fill 120ms ease-out; }
 .wheel-sector:focus-visible .wheel-wedge { fill: #d8e3e9; }
@@ -261,7 +242,7 @@
 
 .chat-launcher { position: fixed; top: max(6px,env(safe-area-inset-top)); right: max(60px,calc(env(safe-area-inset-right) + 60px)); z-index: 50; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #333; color: white; }
 .chat-launcher span { position: absolute; right: 0; top: 0; padding: 0 5px; border-radius: 12px; background: #f48935; color: #222; font: bold 12px/18px sans-serif; }
-.chat-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(352px, calc(100vw - 48px)); max-width: none; height: 100dvh; max-height: none; border: 0; background: #1e2329; color: white; padding-bottom: env(safe-area-inset-bottom); padding-right: env(safe-area-inset-right); }
+.chat-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: 100dvw; max-width: none; height: 100dvh; max-height: none; border: 0; background: #1e2329; color: white; padding-bottom: env(safe-area-inset-bottom); padding-right: env(safe-area-inset-right); }
 .chat-drawer[open] { display: flex; flex-direction: column; animation: chat-enter .18s ease-out; }
 @keyframes chat-enter { from { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .chat-drawer[open] { animation: none; } }
@@ -285,3 +266,59 @@
 .chat-drawer input::placeholder { color: #bcc7d1; }
 .chat-drawer form button { background: #4ba5e2; color: #101d28; }
 .chat-drawer form button:disabled { background: #596571; }
+
+.show-board .native-menu { display: inline-flex; align-items: center; min-height: 44px; }
+.show-board .hex-game-card:not(:fullscreen):not(.fixed) { max-width: 64rem; }
+.game-actions .game-music { margin-inline-start: auto; }
+.game-clock { width: fit-content; max-width: 100%; margin: .5rem auto; padding: .4rem .85rem; border-radius: 12px; background: #20262b; color: #f5f7f9; font-variant-numeric: tabular-nums; }
+.clock-player { border-inline-start: 4px solid; padding-inline-start: .4rem; }
+
+@media (min-width: 700px) and (min-height: 540px) {
+  .chat-drawer { inset: auto max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) auto; width: 380px; height: min(530px, calc(100dvh - 80px)); border: 1px solid #58626a; border-radius: 20px; box-shadow: 0 12px 45px #0007; z-index: 12; }
+}
+.settings-dialog, .room-settings-sheet {
+  --surface: #f3f5f8; --group: #fff; --ink: #18242e; --muted: #4a5a66;
+  --outline: #75838e; --accent: #215f84; --on-accent: #fff; --tonal: #d7eaff;
+  background: var(--surface); color: var(--ink); border: 0; border-radius: 24px;
+}
+.dark :is(.settings-dialog,.room-settings-sheet) {
+  --surface: #20272e; --group: #2b343c; --ink: #edf2f7; --muted: #c4cfd7;
+  --outline: #8797a4; --accent: #99d0f7; --on-accent: #102f44; --tonal: #344f62;
+  color-scheme: dark;
+}
+.settings-dialog { width: min(36rem, calc(100vw - 24px)); max-height: none; margin: auto; padding: 0; box-shadow: 0 18px 64px #0005; }
+.settings-dialog::backdrop { background: #101820aa; }
+.settings-sheet { display: flex; flex-direction: column; max-height: min(88dvh, 48rem); }
+.settings-heading, .settings-actions { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px 24px; }
+.settings-heading { justify-content: space-between; }
+.settings-heading h2, .room-settings-sheet h2 { font-size: 1.5rem; font-weight: 550; letter-spacing: -.025em; }
+.settings-heading button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+.settings-content { display: grid; gap: 10px; padding: 0 18px 3px; overscroll-behavior: contain; }
+.settings-group { padding: 4px 16px; border-radius: 16px; background: var(--group); }
+.settings-group > button { min-height: 48px; }
+.settings-group > div { margin: 0; padding: 4px 0 16px; }
+.settings-group h3, .settings-group label span, .room-settings-sheet label { color: var(--ink); }
+.settings-group > button h3 { font-size: 1rem; }
+.settings-group .text-theme-text-subtle, .room-settings-sheet .text-theme-text-subtle { color: var(--muted); }
+:is(.settings-group,.room-settings-sheet) :is(select,input[type=text],input[type=number]) { min-height: 44px; padding: 8px 12px; background: var(--group); color: var(--ink); border: 1px solid var(--outline); border-radius: 9px; box-shadow: none; }
+.settings-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.settings-choices label { display: inline-flex; align-items: center; gap: 6px; border-radius: 22px; min-height: 44px; padding: 4px 12px; box-shadow: inset 0 0 0 1px var(--outline); }
+.settings-group input { accent-color: var(--accent); }
+.settings-choices label:has(:checked) { background: var(--tonal); box-shadow: inset 0 0 0 2px var(--accent); }
+.settings-actions { justify-content: flex-end; }
+.settings-actions button, .room-settings-sheet button[type=submit] { min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; font-weight: 600; box-shadow: none; }
+.settings-actions button:first-child { background: transparent; color: var(--accent); }
+.settings-actions button:last-child, .room-settings-sheet button[type=submit] { background: var(--accent); color: var(--on-accent); }
+:is(.settings-dialog,.room-settings-sheet) :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.room-settings-sheet { padding: clamp(16px, 3vw, 28px); }
+@media (max-height: 520px) {
+  .settings-sheet { max-height: 96dvh; }
+  .settings-heading, .settings-actions { padding-block: 4px; }
+}
+.game-footer, .waiting-room-code { color: #dce4ea; }
+.waiting-room-code { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.waiting-room-code input { color: #fff; background: #20262b; border-radius: .5rem; padding: .5rem .75rem; font-family: monospace; }
+
+@media (orientation: portrait) {
+  .hex-app-shell.menu-only { justify-content: center !important; }
+}

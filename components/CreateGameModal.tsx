@@ -178,7 +178,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({
     >
       {/* Modal Content Area: prevents click propagation to avoid closing when content is clicked. */}
       <div
-        className="bg-theme-card-bg-light dark:bg-theme-card-bg-dark p-6 rounded-lg shadow-xl max-w-lg w-full text-theme-text-primary dark:text-theme-icon-dark overflow-y-auto max-h-[90vh] scrollbar-thin scrollbar-thumb-gray-400 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent"
+        className="room-settings-sheet bg-theme-card-bg-light dark:bg-theme-card-bg-dark p-6 rounded-lg shadow-xl max-w-lg w-full text-theme-text-primary dark:text-theme-icon-dark overflow-y-auto max-h-[90vh] scrollbar-thin scrollbar-thumb-gray-400 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent"
         onClick={(e) => e.stopPropagation()} // Prevents modal from closing when clicking inside.
         data-testid="create-game-modal-content"
       >
@@ -317,7 +317,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({
                 disabled={isSubmitting}
                 data-testid="is-rated-checkbox"
               />
-              <span className={labelBaseClasses}>Rated Game (Scored)</span>
+              <span className={labelBaseClasses}>Rated game</span>
             </label>
             <label className="flex items-center space-x-2 cursor-pointer">
               <input
@@ -329,7 +329,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({
                 disabled={isSubmitting}
                 data-testid="is-hidden-checkbox"
               />
-              <span className={labelBaseClasses}>Hidden Game (Private)</span>
+              <span className={labelBaseClasses}>Private room</span>
             </label>
           </div>
 

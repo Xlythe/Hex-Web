@@ -74,28 +74,40 @@ class MirrorTest(unittest.TestCase):
     def test_private_rules_colors_and_readiness(self):
         sid = self.call("/api_board_create.php", **self.first, private="1").findtext("sid")
         # The vacant guest seat must not reserve blue against the host.
-        alone = self.handler(self.first, sid, "SETUP", color="#3b82f6")
-        self.assertEqual("#3b82f6", alone.findtext("gameOptions/color1"))
-        self.assertEqual("#ef4444", alone.findtext("gameOptions/color2"))
+        alone = self.handler(self.first, sid, "SETUP", color="#4ba5e2")
+        self.assertEqual("#4ba5e2", alone.findtext("gameOptions/color1"))
+        self.assertEqual("#cc5c57", alone.findtext("gameOptions/color2"))
         self.handler(self.second, sid)
         self.handler(self.second, sid, "PLACE", place="2")
         self.handler(self.first, sid, "SETUP", timerTotal="300")
         self.handler(self.first, sid, "START")
-        changed = self.handler(self.second, sid, "SETUP", boardSize="9", color="#22c55e")
+        changed = self.handler(self.second, sid, "SETUP", boardSize="9", color="#93b53d")
         options = changed.find("gameOptions")
-        self.assertEqual(("1", "300", "#22c55e"), tuple(options.findtext(k) for k in ("hidden", "timerTotal", "color2")))
+        self.assertEqual(("1", "300", "#93b53d"), tuple(options.findtext(k) for k in ("hidden", "timerTotal", "color2")))
         self.assertFalse(any(p.get("stat") == "OFFERSTART" for p in changed.findall("playerList/player")))
         with self.assertRaisesRegex(ValueError, "rules changed"):
             self.handler(self.first, sid, "START", rulesRevision="0")
         self.assertTrue(any("green" in e.get("data") for e in changed.findall("eventList/event")))
         with self.assertRaisesRegex(ValueError, "available"):
-            self.handler(self.first, sid, "SETUP", color="#22c55e")
+            self.handler(self.first, sid, "SETUP", color="#93b53d")
         self.assertEqual(self.handler(self.second, sid, "START").find("sessionInfo").get("status"), "INIT")
         active = self.handler(self.first, sid, "START")
         self.assertEqual(active.find("sessionInfo").get("status"), "ACTIVE")
-        self.assertEqual(active.findtext("gameOptions/color2"), "#22c55e")
+        self.assertEqual(active.findtext("gameOptions/color2"), "#93b53d")
         with self.assertRaises(ValueError):
             self.handler(self.first, sid, "SETUP", boardSize="7")
+
+    def test_rule_changes_describe_player_actions_in_chat(self):
+        sid = self.call("/api_board_create.php", **self.first, private="0", scored="0").findtext("sid")
+        def change(**options):
+            state = self.handler(self.first, sid, "SETUP", **options)
+            return [event.get("data") for event in state.findall("eventList/event") if event.get("type") == "OPTIONS"][-1]
+        self.assertEqual("Alice set the clock to 1 hour per player and added 1 minute after each move.",
+                         change(timerTotal="3600", timerInc="60"))
+        self.assertEqual("Alice turned off the clock and removed the time bonus.", change(timerTotal="0", timerInc="0"))
+        self.assertEqual("Alice set the board to 9 × 9 and made the room private.", change(boardSize="9", private="1"))
+        self.assertEqual("Alice chose rose.", change(color="#ec4899"))
+        self.assertEqual("Alice made the room public.", change(private="0"))
 
     def test_simultaneous_claims_for_the_same_color(self):
         sid = self.call("/api_board_create.php", **self.first).findtext("sid")
@@ -106,7 +118,7 @@ class MirrorTest(unittest.TestCase):
         def claim(user):
             both_seated.wait(timeout=5)
             try:
-                self.handler(user, sid, "SETUP", color="#22c55e")
+                self.handler(user, sid, "SETUP", color="#93b53d")
                 return "claimed"
             except ValueError as error:
                 return str(error)
@@ -117,7 +129,7 @@ class MirrorTest(unittest.TestCase):
         for user in [self.first, self.second]:
             state = self.handler(user, sid)
             colors = [state.findtext("gameOptions/" + key) for key in ("color1", "color2")]
-            self.assertEqual(1, colors.count("#22c55e"))
+            self.assertEqual(1, colors.count("#93b53d"))
             self.assertEqual(2, len(set(colors)))
 
     def test_reject_occupied_seat_and_out_of_turn_move(self):

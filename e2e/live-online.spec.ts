@@ -7,6 +7,7 @@ test.skip(!process.env.HEX_TEST_SITE && process.env.VITE_USE_REAL_API !== 'true'
 // the deployed mirror rather than the in-browser mock.
 const setup = async (page: Page, nickname: string) => {
   await page.goto('/');
+  await page.getByRole('button', {name: 'Play', exact: true}).click();
   await page.getByRole('button', { name: 'Open Settings' }).click();
   const profiles = page.getByRole('button', { name: /Player Profiles/ });
   if ((await profiles.getAttribute('aria-expanded')) !== 'true') await profiles.click();
@@ -35,7 +36,7 @@ test('two real clients can join, start, move, and chat', async ({ browser }) => 
   await host.getByTestId('is-hidden-checkbox').check();
   await host.getByTestId('submit-create-game-button').click();
   await expect(host.getByRole('button', { name: 'Open Chat' })).toBeVisible({ timeout: 20_000 });
-  const blue = host.getByRole('radio', {name: /^Select color #3b82f6/});
+  const blue = host.getByRole('radio', {name: /^Select color blue/});
   await blue.click();
   await expect(blue).toBeChecked();
   await guest.getByRole('button', { name: 'Browse Games' }).click();
@@ -46,10 +47,10 @@ test('two real clients can join, start, move, and chat', async ({ browser }) => 
   await expect(guest.getByRole('button', { name: 'Ready Up' })).toBeVisible({ timeout: 20_000 });
   await expect(host.getByRole('button', { name: 'Ready Up' })).toBeVisible({ timeout: 30_000 });
   await host.getByRole('button', { name: 'Ready Up' }).click();
-  await guest.getByRole('radio', {name: 'Select color #22c55e', exact: true}).click();
-  await expect(host.getByRole('radio', {name: /#22c55e.*unavailable/})).toBeDisabled({timeout: 30000});
+  await guest.getByRole('radio', {name: 'Select color green', exact: true}).click();
+  await expect(host.getByRole('radio', {name: /green.*unavailable/})).toBeDisabled({timeout: 30000});
   await host.getByRole('button', {name: 'Open Chat'}).click();
-  await expect(host.getByRole('log')).toContainText('player 2 color green');
+  await expect(host.getByRole('log')).toContainText('chose green');
   await host.getByRole('button', {name: 'Minimize Chat'}).click();
   await host.getByRole('button', {name: 'Ready Up'}).click();
   await guest.getByRole('button', { name: 'Ready Up' }).click();
@@ -61,7 +62,7 @@ test('two real clients can join, start, move, and chat', async ({ browser }) => 
   expect(Date.now() - moveStarted).toBeLessThan(5_000);
   await guest.getByRole('button', {name: 'Cell R1C2 Empty'}).click();
   for (const page of [host, guest]) {
-    await expect(page.getByRole('button', {name: 'Cell R1C2 Player 2 Piece'})).toHaveCSS('background-color', 'rgb(34, 197, 94)', {timeout: 5000});
+    await expect(page.getByRole('button', {name: 'Cell R1C2 Player 2 Piece'})).toHaveCSS('background-color', 'rgb(147, 181, 61)', {timeout: 5000});
   }
   await guest.getByRole('button', { name: 'Open Chat' }).click();
   await guest.getByPlaceholder(/message/i).fill('hello from guest');
@@ -87,7 +88,7 @@ test('Android joins a browser room and exchanges moves and chat', async ({ page 
   await page.getByRole('button', { name: 'Create Game' }).click();
   await page.getByTestId('submit-create-game-button').click();
   await expect(page.getByRole('button', { name: 'Open Chat' })).toBeVisible();
-  const hostColor = page.getByRole('radio', {name: /^Select color #eab308/});
+  const hostColor = page.getByRole('radio', {name: /^Select color yellow/});
   await hostColor.click();
   await expect(hostColor).toBeChecked();
   const device = promisify(execFile)(process.env.ADB || 'adb', ['-s', process.env.HEX_ANDROID_SERIAL!,
@@ -97,11 +98,11 @@ test('Android joins a browser room and exchanges moves and chat', async ({ page 
   await Promise.all([
     device.then(result => expect(result.stdout).toContain('OK (1 test)')),
     (async () => {
-      await expect(page.getByRole('radio', {name: /#22c55e.*unavailable/})).toBeDisabled({timeout: 35000});
+      await expect(page.getByRole('radio', {name: /green.*unavailable/})).toBeDisabled({timeout: 35000});
       await page.getByRole('button', { name: 'Ready Up' }).click();
       await page.getByRole('button', { name: 'Cell R1C1 Empty' }).click();
-      await expect(page.getByRole('button', {name: /Cell R1C2 Player 2/})).toHaveCSS('background-color', 'rgb(34, 197, 94)');
-      await expect(page.getByRole('button', {name: /Cell R1C1 Player 1/})).toHaveCSS('background-color', 'rgb(234, 179, 8)');
+      await expect(page.getByRole('button', {name: /Cell R1C2 Player 2/})).toHaveCSS('background-color', 'rgb(147, 181, 61)');
+      await expect(page.getByRole('button', {name: /Cell R1C1 Player 1/})).toHaveCSS('background-color', 'rgb(227, 189, 0)');
       await page.getByRole('button', { name: 'Open Chat' }).click();
       await expect(page.getByText('Hello from Android')).toBeVisible();
       await page.getByPlaceholder(/message/i).fill('Hello from browser');

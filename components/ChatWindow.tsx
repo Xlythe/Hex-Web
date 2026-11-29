@@ -40,8 +40,19 @@ const ChatWindow: React.FC<ChatWindowProps> = ({
   const dialog = useRef<HTMLDialogElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (isMaximized) dialog.current?.showModal();
-    else dialog.current?.close();
+    const panel = dialog.current;
+    if (!panel) return;
+    if (!isMaximized) { panel.close(); return; }
+    const spacious = window.matchMedia('(min-width: 700px) and (min-height: 540px)');
+    const arrange = () => {
+      if (panel.open && panel.matches(':modal') === !spacious.matches) return;
+      panel.close();
+      if (spacious.matches) panel.show();
+      else panel.showModal();
+    };
+    arrange();
+    spacious.addEventListener('change', arrange);
+    return () => spacious.removeEventListener('change', arrange);
   }, [isMaximized]);
   useEffect(() => {
     let x = -1, y = 0;
@@ -123,7 +134,13 @@ const ChatWindow: React.FC<ChatWindowProps> = ({
     </button>
     <dialog ref={dialog} className="chat-drawer" aria-label="Game chat"
       onCancel={event => { event.preventDefault(); onToggleMaximized(); }}
-      onClose={() => toggle.current?.focus()}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && !event.currentTarget.matches(':modal')) {
+          event.preventDefault();
+          onToggleMaximized();
+        }
+      }}
+      onClose={() => { if (!dialog.current?.open) toggle.current?.focus(); }}
       onClick={event => { if (event.target === dialog.current && event.clientX < event.currentTarget.getBoundingClientRect().left) onToggleMaximized(); }}>
       <header><span className="chat-mark"><ChatBubbleIcon className="w-4 h-4" /></span>
         <h2>Game chat</h2><button aria-label="Minimize Chat" onClick={onToggleMaximized}><CloseIcon className="w-5 h-5" /></button>

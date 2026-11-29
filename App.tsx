@@ -2,6 +2,7 @@ import { PlayerRecords } from './components/PlayerRecords';
 import { MAX_REPLAY_BYTES, readReplay, writeReplay } from './replayFile';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { colorInk } from './Constants';
 import { HexWheel } from './components/HexWheel';
 
 // Core Types
@@ -187,8 +188,8 @@ const TimerDisplay: React.FC<TimerDisplayProps> = ({
   if (timerSettingsToUse.mode === 'perTurn' && currentDisplayState.currentTurnTimeLeft !== null) {
     displayContent = (
       <div className="text-lg">
-        Turn Time (<span style={{ color: currentTurnProf.color, fontWeight: 'normal' }}>{currentTurnProf.name}</span>):{' '}
-        <span className={`font-mono font-semibold`} style={{ color: currentTurnProf.color }}>
+        Turn Time (<span className="clock-player" style={{borderColor: currentTurnProf.color}}>{currentTurnProf.name}</span>):{' '}
+        <span className={`font-mono font-semibold`}>
           {formatTime(currentDisplayState.currentTurnTimeLeft)}
         </span>
       </div>
@@ -204,11 +205,11 @@ const TimerDisplay: React.FC<TimerDisplayProps> = ({
       <div className="flex flex-col items-center justify-center text-lg">
         <div className="flex justify-center space-x-4">
           <div>
-            <span style={{ color: p1SideProf.color }} className="font-semibold">{p1SideProf.name}: </span>
+            <span style={{borderColor: p1SideProf.color}} className="clock-player">{p1SideProf.name}: </span>
             <span className="font-mono">{formatTime(p1Time)}</span>
           </div>
           <div>
-            <span style={{ color: p2SideProf.color }} className="font-semibold">{p2SideProf.name}: </span>
+            <span style={{borderColor: p2SideProf.color}} className="clock-player">{p2SideProf.name}: </span>
             <span className="font-mono">{formatTime(p2Time)}</span>
           </div>
         </div>
@@ -218,7 +219,7 @@ const TimerDisplay: React.FC<TimerDisplayProps> = ({
   }
 
   return displayContent ? (
-    <div className="mt-1 mb-2 text-center text-theme-text-primary dark:text-theme-icon-dark h-8" aria-live="polite">
+    <div className="game-clock" role="timer" aria-label="Game clock">
       {displayContent}
     </div>
   ) : <div className="mt-1 mb-2 h-8"></div>; // Placeholder for consistent layout
@@ -228,6 +229,7 @@ const TimerDisplay: React.FC<TimerDisplayProps> = ({
 // Renders Undo, Reset, Forfeit, Claim Loss buttons based on game state.
 // ================================================================================================
 interface GameControlButtonsProps {
+  children: React.ReactNode;
   showMainControls: boolean;
   isOnlineGameActive: boolean;
   canUndoLocally: boolean;
@@ -243,7 +245,7 @@ interface GameControlButtonsProps {
   onClaimOpponentLoss: () => void;
 }
 const GameControlButtons: React.FC<GameControlButtonsProps> = ({
-  showMainControls, isOnlineGameActive, canUndoLocally, canResetGame, canRequestOnlineUndo,
+  children, showMainControls, isOnlineGameActive, canUndoLocally, canResetGame, canRequestOnlineUndo,
   isOnlineActionLoading, onExit, onLocalUndo, onRequestNewGameOrReset, onRequestOnlineUndo,
   onForfeitGame, canClaimOpponentLoss, onClaimOpponentLoss
 }) => {
@@ -281,6 +283,7 @@ const GameControlButtons: React.FC<GameControlButtonsProps> = ({
           )}
         </>
       )}
+      {children}
     </div>
   );
 };
@@ -303,7 +306,7 @@ const GameFooter: React.FC<GameFooterProps> = ({ currentDisplayState, gameOption
   } else if (currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.gameBeingReplayedTimestamp) {
     footerText = <>Finished Replay of game from: {new Date(currentDisplayState.gameBeingReplayedTimestamp).toLocaleDateString()}. Board: {currentDisplayState.gameBeingReplayedBoardSize}x{currentDisplayState.gameBeingReplayedBoardSize}.</>;
   } else if (isInWaitingRoom) {
-    footerText = <>Online Game Waiting Room. Session: {onlineGameSessionId || "N/A"}</>;
+    return null;
   } else {
     const p2ControlType = gameOptions.player2ControlType;
     let p2Details: string;
@@ -342,7 +345,7 @@ const GameFooter: React.FC<GameFooterProps> = ({ currentDisplayState, gameOption
     : null;
 
   return (
-    <footer className="text-center text-xs sm:text-sm text-theme-text-subtle mt-6 sm:mt-8 pb-4 px-2">
+    <footer className="game-footer text-center text-xs sm:text-sm text-theme-text-subtle mt-6 sm:mt-8 pb-4 px-2">
       {footerText}
       {loggedInStatus}
     </footer>
@@ -357,7 +360,7 @@ const AppContent: React.FC = () => {
   const { loggedInUser, login, signup, logout, updateProfile: updateAuthProfile, isAuthLoading } = useAuth();
   const {
     gameOptions, updateGameOptionsAndSave, gameController, currentDisplayState, completedGames, setCompletedGames, setIsReplayListVisible,
-    startGame, undoMove: localUndoMove, makeMove, startReplay, stopReplayAndNewGame, stopReplayAndShowList,
+    enterGame, startGame, undoMove: localUndoMove, makeMove, startReplay, stopReplayAndNewGame, stopReplayAndShowList,
     getProfileForBoardSide, getCurrentTurnParticipantProfile, isReplayListVisible,
   } = useGameSession();
   const {
@@ -376,7 +379,7 @@ const AppContent: React.FC = () => {
   const prevTurnCountRef = useRef<number>(currentDisplayState.turnCount);
   const [browseReplays, setBrowseReplays] = useState(false);
   const [replayError, setReplayError] = useState('');
-  const [menuScreen, setScreen] = useState<'auto' | 'menu' | 'board'>('auto');
+  const [menuScreen, setScreen] = useState<'menu' | 'board'>('menu');
 
   function showReplays() {
     setScreen('board');
@@ -515,6 +518,7 @@ const AppContent: React.FC = () => {
       settingsAiDifficulty,
       settingsChatNotificationsEnabled 
     );
+    if (newPlayer2IsOnline) setScreen('board');
     closeSettingsModal();
   }, [
     gameOptions, onlineGameSessionId, leaveOnlineGame, updateGameOptionsAndSave, closeSettingsModal,
@@ -847,20 +851,19 @@ const AppContent: React.FC = () => {
         void importReplay(e.dataTransfer.files[0], true);
       }} className={`hex-app-shell ${menuScreen === 'board' ? 'show-board' : 'show-menu'} ${menuScreen === 'menu' ? 'menu-only' : ''} min-h-screen flex flex-col items-center justify-center bg-theme-bg-light dark:bg-theme-bg-dark transition-all duration-300 ${isFullScreen ? 'p-0' : 'p-2 sm:p-4'}`}>
       {replayError && <p role="alert" className="fixed top-2 left-2 z-50 rounded bg-white p-3 text-red-800">{replayError}</p>}
-      {!isFullScreen && <div className="hex-stage">
+      {!isFullScreen && menuScreen === 'menu' && <div className="hex-stage">
         <aside className="hex-home" aria-label="Hex menu">
           <div className="native-player-name">{gameOptions.player1Profile.name}</div>
-          <div className="hex-home-intro"><span className="hex-home-rule" />HEX<span className="hex-home-subtitle">THE CONNECTION GAME</span></div>
+          <div className="hex-home-intro">HEX<span className="hex-home-subtitle">THE CONNECTION GAME</span></div>
           <HexWheel actions={[
             { key: 'settings', label: 'Settings', onClick: openSettingsModal },
             { key: 'online', label: 'Online', onClick: openOnlineSection },
             { key: 'replay', label: 'Replay', onClick: showReplays },
             { key: 'help', label: 'Help', onClick: () => setIsHelpModalOpen(true) },
             { key: 'account', label: 'Account', onClick: () => setRecordsOpen(true) },
-            { key: 'play', label: 'Play', onClick: () => { if (menuScreen === 'menu' || matchMedia('(orientation: landscape) and (max-height: 520px)').matches) setScreen('board'); else handleRequestNewGameOrReset(); } },
+            { key: 'play', label: 'Play', onClick: () => { enterGame(); setBrowseReplays(false); setScreen('board'); } },
           ]} />
           <button className="native-account" onClick={() => loggedInUser ? setIsProfileModalOpen(true) : setIsLoginModalOpen(true)}>{loggedInUser ? 'Account' : 'Xlythe sign in'}</button>
-          <span className="hex-home-rule hex-home-rule-bottom" />
         </aside>
       </div>}
       <div
@@ -920,7 +923,7 @@ const AppContent: React.FC = () => {
         ) : (
           <div className="hex-board-stage">
             {!currentDisplayState.isReplayActive && currentDisplayState.gamePhase === GamePhase.PLAYING && (
-              <div className={`hex-turn-banner ${currentDisplayState.currentPlayerId === Player.ONE ? 'hex-turn-banner-red' : 'hex-turn-banner-blue'}`} aria-live="polite">
+              <div className="hex-turn-banner" style={{ backgroundColor: currentTurnActualColor, color: colorInk(currentTurnActualColor) }} aria-live="polite">
                 <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
                 <strong>{isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
               </div>
@@ -942,7 +945,12 @@ const AppContent: React.FC = () => {
             currentPlayerActualColor={currentTurnActualColor}
             isFullScreen={isFullScreen}
           />
-          <GameControlButtons showMainControls={showMainGameControls && !isFullScreen} isOnlineGameActive={isOnlineGameActive} canUndoLocally={gameController.canUndo()} canResetGame={gameController.canReset()} canRequestOnlineUndo={canRequestOnlineUndo} isOnlineActionLoading={isOnlineActionLoading} onExit={() => setScreen('menu')} onLocalUndo={localUndoMove} onRequestNewGameOrReset={handleRequestNewGameOrReset} onRequestOnlineUndo={requestOnlineUndo} onForfeitGame={handleForfeitGame} canClaimOpponentLoss={!!canClaimOpponentLoss} onClaimOpponentLoss={handleClaimOpponentLoss} />
+          <GameControlButtons showMainControls={showMainGameControls && !isFullScreen} isOnlineGameActive={isOnlineGameActive} canUndoLocally={gameController.canUndo()} canResetGame={gameController.canReset()} canRequestOnlineUndo={canRequestOnlineUndo} isOnlineActionLoading={isOnlineActionLoading} onExit={() => setScreen('menu')} onLocalUndo={localUndoMove} onRequestNewGameOrReset={handleRequestNewGameOrReset} onRequestOnlineUndo={requestOnlineUndo} onForfeitGame={handleForfeitGame} canClaimOpponentLoss={!!canClaimOpponentLoss} onClaimOpponentLoss={handleClaimOpponentLoss}>
+            <button className="game-music" onClick={toggleMusicPreference} aria-pressed={isMusicEnabled}
+              aria-label={isMusicEnabled ? "Mute background music" : "Unmute background music"}>
+              <MusicNoteIcon className="w-6 h-6" />Music
+            </button>
+          </GameControlButtons>
           </div>
         )}
 
@@ -969,13 +977,6 @@ const AppContent: React.FC = () => {
               )}
 
 
-              {showMainGameControls && (
-                <div className="absolute right-0 bottom-0 flex items-center">
-                  <button onClick={toggleMusicPreference} className={`p-2 transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0 ${isMusicEnabled ? 'text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover' : 'text-gray-400 dark:text-gray-500 hover:text-gray-500 dark:hover:text-gray-400'}`} aria-label={isMusicEnabled ? "Mute background music" : "Unmute background music"} title={isMusicEnabled ? "Mute Music" : "Unmute Music"} >
-                    <MusicNoteIcon className="w-6 h-6" />
-                  </button>
-                </div>
-              )}
             </div>
 
             {(browseReplays || completedGames.length > 0) && !currentDisplayState.isReplayActive && isReplayListVisible && (
@@ -1130,7 +1131,7 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
-      {!isFullScreen && (
+      {!isFullScreen && menuScreen === 'board' && (
         <GameFooter currentDisplayState={currentDisplayState} gameOptions={gameOptions} loggedInUser={loggedInUser} onlineGameSessionId={onlineGameSessionId} isInWaitingRoom={isInWaitingRoom} />
       )}
     </div>

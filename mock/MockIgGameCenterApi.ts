@@ -18,6 +18,7 @@ import {
 import { getOrGenerateNetworkUid } from '../utils'; // Utility function (not directly used in this mock's core logic but might be relevant for a fuller implementation).
 import { APP_ID, APP_CODE } from '../IgGameCenterApi'; // Constants for a real API (not used in mock).
 import { COLOR_PALETTE, MOCK_BOT_UID, MOCK_BOT_NAME, DEFAULT_BOARD_SIZE, DEBUG, HEX_GID } from '../Constants'; // Constants for identifying the mock bot.
+import { describeRoomChange } from '../server/roomMessages';
 import { decodeHexMove, encodeHexMove } from '../server/igGameCenterProtocol';
 
 /**
@@ -198,7 +199,7 @@ export class MockIgGameCenterApi {
         currentSession.players.set(MOCK_BOT_UID, botPlayerInfo);
         this.addEventToBoard(sid, "JOIN", MOCK_BOT_UID, MOCK_BOT_NAME);
         this.addEventToBoard(sid, "PLACE", MOCK_BOT_UID, botPlace);
-        this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} (Bot) has joined the game.`);
+        this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} has joined the game.`);
         delete currentSession.botAutoJoinTimeoutId;
         
         this.scheduleBotAutoReadyUpIfApplicable(sid); 
@@ -262,14 +263,14 @@ export class MockIgGameCenterApi {
         if (firstPlayer && secondPlayer) {
             firstPlayer.active = '1';
             secondPlayer.active = '0';
-            this.addEventToBoard(sid, "NOTICE", "0", `${firstPlayer.name} to move first.`);
+            this.addEventToBoard(sid, "NOTICE", "0", `${firstPlayer.name} moves first.`);
             if (firstPlayer.uid === boardSession.aiPlayerUid) {
                 this.scheduleBotMove(sid);
             }
         } else {
              if (this.verbose) console.error(`MockAPI tryStartActiveGame: Player places not correctly set for SID ${sid}.`);
              playerArray[0].active = '1'; playerArray[1].active = '0';
-             this.addEventToBoard(sid, "NOTICE", "0", `${playerArray[0].name} to move first (defaulted).`);
+             this.addEventToBoard(sid, "NOTICE", "0", `${playerArray[0].name} moves first.`);
              if (playerArray[0].uid === boardSession.aiPlayerUid) this.scheduleBotMove(sid);
         }
     }
@@ -326,7 +327,7 @@ export class MockIgGameCenterApi {
             this.syncBoardMatrixToGameData(sid);
             const encodedMove = encodeHexMove(randomMove, currentBoardSession.boardSize);
             this.addEventToBoard(sid, "MOVE", currentBoardSession.aiPlayerUid!, encodedMove);
-            this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} (Bot) made a move to ${encodedMove}`);
+            this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} made a move to ${encodedMove}`);
 
             currentBotPlayerInfo.active = '0';
             const humanPlayerInfo = currentBoardSession.humanPlayerUid ? currentBoardSession.players.get(currentBoardSession.humanPlayerUid) : undefined;
@@ -334,16 +335,16 @@ export class MockIgGameCenterApi {
 
             if (emptyCells.length - 1 === 0) { 
                 currentBoardSession.gameStatus = 'FINISHED';
-                this.addEventToBoard(sid, "NOTICE", "0", "Game ended (board full - mock).");
+                this.addEventToBoard(sid, "NOTICE", "0", "The board is full. The game has ended.");
                 currentBoardSession.players.forEach(p => p.finished = '1'); 
             }
         } else {
             if (this.verbose) console.error(`Mock Bot Error: Bot piece could not be determined. Bot place: ${botPlace}`);
-            this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} (Bot) had an issue determining its piece.`);
+            this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} could not finish its turn.`);
         }
 
       } else {
-         this.addEventToBoard(sid, "NOTICE", "0", "Board is full. Game Over (mock).");
+         this.addEventToBoard(sid, "NOTICE", "0", "The board is full. The game has ended.");
          currentBoardSession.gameStatus = 'FINISHED';
          currentBoardSession.players.forEach(p => p.finished = '1');
       }
@@ -531,7 +532,7 @@ export class MockIgGameCenterApi {
 
     const user = this.users.get(params.uid);
     if (!user || user.sessionId !== params.session_id || (user.sessionExpiry || 0) <= Date.now()) {
-      return { error: true, message: "SHOULD_BE_AUTH_ERROR" }; 
+      return { error: true, message: "Please sign in again." };
     }
 
     const sid = this.generateBoardSid(); 
@@ -558,7 +559,7 @@ export class MockIgGameCenterApi {
         humanPlayerUid: params.uid, 
         isBotTurnInProgress: false,
     });
-    this.addEventToBoard(sid, "NOTICE", "0", `Game session ${sid} created by ${user.name}. Waiting for players.`);
+    this.addEventToBoard(sid, "NOTICE", "0", `${user.name} opened the room.`);
     
     const humanPlace = params.place || '1'; 
     const humanPlayerInfo: IgPlayerInfo = {
@@ -616,7 +617,7 @@ export class MockIgGameCenterApi {
       isBotTurnInProgress: false,
     });
     
-    this.addEventToBoard(sid, "NOTICE", "0", `Game session ${sid} created by ${user.name}. ${isPrivateGame ? '(Private)' : '(Public)'} Waiting for setup.`);
+    this.addEventToBoard(sid, "NOTICE", "0", `${user.name} opened a ${isPrivateGame ? 'private' : 'public'} room.`);
     
     const hostPlace = params.place || '1';
     const hostPlayerInfo: IgPlayerInfo = {
@@ -699,7 +700,7 @@ export class MockIgGameCenterApi {
 
     const user = this.users.get(params.uid);
     if (!user || user.sessionId !== params.session_id || (user.sessionExpiry || 0) <= Date.now()) {
-      return { error: true, message: "SHOULD_BE_AUTH_ERROR" };
+      return { error: true, message: "Please sign in again." };
     }
 
     let boardSession = this.mockBoardSessions.get(params.sid);
@@ -752,7 +753,7 @@ export class MockIgGameCenterApi {
         };
         this.mockBoardSessions.set(params.sid, newBoardSessionData);
         boardSession = newBoardSessionData; 
-        this.addEventToBoard(params.sid, "NOTICE", "0", `Game session ${params.sid} (from lobby) created by ${newBoardSessionData.ownerName}.`);
+        this.addEventToBoard(params.sid, "NOTICE", "0", `${newBoardSessionData.ownerName} opened the room.`);
         if (hostUid !== params.uid) {
             const hostUser = this.users.get(hostUid);
             if (hostUser) {
@@ -877,8 +878,10 @@ export class MockIgGameCenterApi {
         const changed = Object.entries(boardSession.gameOptions).filter(([key, val]) => before[key as keyof typeof before] !== val);
         if (changed.length) {
           for (const player of boardSession.players.values()) if (player.stat === PlayerStat.OFFERSTART) player.stat = PlayerStat.NONE;
-          this.addEventToBoard(params.sid, 'OPTIONS', params.uid,
-            `${user.name} changed the rules: ${changed.map(([key, value]) => `${key} ${value}`).join(', ')}.`);
+          const changes = changed.filter(([key]) => !key.startsWith('color') || key === `color${seat}`)
+            .map(([key, value]) => describeRoomChange(key, value)).filter(Boolean);
+          if (changes.length) this.addEventToBoard(params.sid, 'OPTIONS', params.uid,
+            `${user.name} ${changes.join(' and ')}.`);
           this.scheduleBotAutoReadyUpIfApplicable(params.sid);
         }
         break;
@@ -888,7 +891,7 @@ export class MockIgGameCenterApi {
             const botPlayer = boardSession.players.get(boardSession.aiPlayerUid);
             if (botPlayer && botPlayer.active === '1') { 
                 if (!this.botMoveTimeoutId.has(params.sid)) {
-                    this.addEventToBoard(params.sid, "NOTICE", "0", `${MOCK_BOT_NAME} (Bot) is thinking (triggered by refresh)...`);
+                    this.addEventToBoard(params.sid, "NOTICE", "0", `${MOCK_BOT_NAME} is thinking…`);
                     this.scheduleBotMove(params.sid);
                 }
             }
@@ -954,7 +957,7 @@ export class MockIgGameCenterApi {
             player => player.uid !== params.uid && player.place === newPlace,
           )
         ) {
-          this.addEventToBoard(params.sid, 'NOTICE', '0', `Player place ${newPlace} is occupied.`);
+          this.addEventToBoard(params.sid, 'NOTICE', '0', `Seat ${newPlace} is taken.`);
           break;
         }
         boardSession.playerPlaces.set(params.uid, newPlace);
@@ -1022,7 +1025,7 @@ export class MockIgGameCenterApi {
             params.sid,
             "NOTICE",
             "0",
-            `Unsupported END type: ${params.type || "missing"}.`,
+            `The game could not be ended.`,
           );
           break;
         }
@@ -1078,7 +1081,7 @@ export class MockIgGameCenterApi {
         if (undoType === 'ASK') {
             const moveIndex = Number.parseInt(params.move_ind || '', 10);
             if (!Number.isInteger(moveIndex) || moveIndex < 0) {
-                this.addEventToBoard(params.sid, "NOTICE", "0", `Undo request from ${user.name} is missing move_ind.`);
+                this.addEventToBoard(params.sid, "NOTICE", "0", `Choose a move to undo.`);
                 break;
             }
             boardSession.pendingUndoMoveIndex = moveIndex;
@@ -1108,7 +1111,7 @@ export class MockIgGameCenterApi {
                 
                 boardSession.players.forEach(p => p.active = (p.active === '1' ? '0' : '1'));
                 const nowActivePlayer = Array.from(boardSession.players.values()).find(p=>p.active === '1');
-                if (nowActivePlayer) this.addEventToBoard(params.sid, "NOTICE", "0", `Board state reverted (mock). It's now ${nowActivePlayer.name}'s turn.`);
+                if (nowActivePlayer) this.addEventToBoard(params.sid, "NOTICE", "0", `The move was undone. It's now ${nowActivePlayer.name}'s turn.`);
 
             }
             this.addEventToBoard(params.sid, "UNDODONE", params.uid, String(acceptedMoveIndex));

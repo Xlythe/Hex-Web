@@ -84,10 +84,8 @@ test.beforeEach(async ({ page }, testInfo) => {
     Math.random = () => 0.25;
   });
   await page.goto('/');
-  if (testInfo.project.name === 'phone-landscape') {
-    if (testInfo.title.includes('wheel') || testInfo.title.includes('landscape main menu')) return;
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
-  }
+  if (/wheel|home menu|main menu/.test(testInfo.title)) return;
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Hex' })).toBeAttached();
 });
 
@@ -306,11 +304,34 @@ test('online game and chat pages', async ({ page }) => {
   await expect(page.getByRole('log')).toContainText('Good luck!');
   const sentMessage = page.getByRole('article').filter({hasText: 'Good luck!'});
   await expect(sentMessage.locator('small')).toHaveText('12:00 PM');
+  const chat = page.getByRole('dialog', {name: 'Game chat'});
+  const checkPanel = async (floating: boolean) => {
+    expect(await chat.evaluate(panel => panel.matches(':modal'))).toBe(!floating);
+    const bounds = (await chat.boundingBox())!;
+    const view = page.viewportSize()!;
+    if (floating) {
+      expect(bounds.height).toBeLessThan(view.height - 64);
+      expect(bounds.x).toBeGreaterThan(view.width / 3);
+    } else {
+      expect(bounds.height).toBe(view.height);
+      expect(bounds.width).toBe(view.width);
+    }
+  };
+  await checkPanel(page.viewportSize()!.height >= 540 && page.viewportSize()!.width >= 700);
   await screenshot(page, 'game-chat');
+  if (page.viewportSize()!.width === 1280) {
+    await page.setViewportSize({width: 820, height: 1000});
+    await checkPanel(true);
+    await screenshot(page, 'game-chat-tablet');
+    await page.setViewportSize({width: 412, height: 915});
+    await expect.poll(() => chat.evaluate(panel => panel.matches(':modal'))).toBe(true);
+    await checkPanel(false);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', {name: 'Open Chat'})).toBeFocused();
+  }
 });
 
-test('landscape main menu matches the Android composition', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'phone-landscape');
+test('main menu opens and closes the board', async ({ page }) => {
   await screenshot(page, 'main-menu');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Cell R1C1 Empty' })).toBeVisible();

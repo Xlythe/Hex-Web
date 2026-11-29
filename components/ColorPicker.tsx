@@ -1,4 +1,5 @@
 
+import { COLOR_PALETTE, COLOR_NAMES } from '../Constants';
 import React from 'react';
 
 interface ColorPickerProps {
@@ -108,7 +109,7 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
               left: `calc(50% + ${position.x}px)`, 
               transform: 'translate(-50%, -50%)', 
             }}
-            aria-label={`Select color ${color}${isSelected ? ' (selected)' : ''}${isDisabled ? ' (unavailable)' : ''}`}
+            aria-label={`Select color ${COLOR_NAMES[COLOR_PALETTE.findIndex(entry => entry === color)] || color}${isSelected ? ' (selected)' : ''}${isDisabled ? ' (unavailable)' : ''}`}
             aria-checked={isSelected}
             role="radio"
           >

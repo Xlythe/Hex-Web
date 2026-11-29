@@ -23,13 +23,13 @@ export const DEBUG = import.meta.env.VITE_USE_MOCK_API === 'true'
  * The order might influence default selections if not explicitly handled elsewhere.
  */
 export const COLOR_PALETTE = [
-  '#ef4444', // Red
-  '#3b82f6', // Blue
-  '#22c55e', // Green
-  '#eab308', // Yellow
-  '#a855f7', // Purple
-  '#f97316', // Orange
-  '#ec4899', // Pink
+  '#cc5c57', // Red
+  '#4ba5e2', // Blue
+  '#93b53d', // Green
+  '#e3bd00', // Yellow
+  '#5f6ec2', // Indigo
+  '#f48935', // Orange
+  '#c56b99', // Rose
 ] as const;
 
 /**
@@ -39,6 +39,21 @@ export const COLOR_PALETTE = [
  * and restricted to the defined set of colors.
  */
 export type ColorPaletteType = typeof COLOR_PALETTE[number];
+export const COLOR_NAMES = ['red', 'blue', 'green', 'yellow', 'indigo', 'orange', 'rose'] as const;
+
+export function migratePlayerColor(color: string): string {
+  const legacy = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899'];
+  return COLOR_PALETTE[legacy.indexOf(color)] ?? color;
+}
+
+// Both inks are opaque. Choose the one with the higher WCAG contrast.
+export function colorInk(color: string): string {
+  const linear = (offset: number) => {
+    const n = parseInt(color.slice(offset, offset + 2), 16) / 255;
+    return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+  };
+  return (0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5)) > 0.179 ? '#000000' : '#ffffff';
+}
 
 // --- Default Player Profiles ---
 /**
