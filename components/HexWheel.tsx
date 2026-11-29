@@ -1,10 +1,11 @@
+import { COLOR_PALETTE } from '../Constants';
 import playIcon from '../icons/native/play.png';
 import settingsIcon from '../icons/native/settings.png';
 import replayIcon from '../icons/native/history.png';
 import helpIcon from '../icons/native/howtoplay.png';
 import accountIcon from '../icons/native/achievements.png';
 import onlineIcon from '../icons/native/store.png';
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 
 const icons: Record<string, string> = { play: playIcon, settings: settingsIcon, replay: replayIcon, help: helpIcon, account: accountIcon, online: onlineIcon };
 
@@ -20,7 +21,7 @@ interface Props {
 }
 
 const sectors = ['play', 'settings', 'online', 'replay', 'help', 'account'];
-const colors = ['#4ba5e2', '#cc5c57', '#5f6ec2', '#e3bd00', '#93b53d', '#f48935'];
+const colors = [1, 0, 4, 3, 2, 5].map(i => COLOR_PALETTE[i]);
 
 interface DragState {
   pointerId: number;
@@ -40,6 +41,7 @@ interface DragState {
 export const HexWheel: React.FC<Props> = ({ actions }) => {
   const [rotation, setRotation] = useState(0);
   const [settleDuration, setSettleDuration] = useState(0);
+  const outlineId = useId();
   const rotor = useRef<SVGSVGElement>(null);
   const drag = useRef<DragState | null>(null);
 
@@ -113,27 +115,35 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
     onLostPointerCapture={event => settle(event, true)}>
     <svg ref={rotor} className="hex-wheel-art" viewBox="-150 -140 300 280"
       style={{ transform: `rotate(${rotation}deg)`, transitionDuration: `${settleDuration}ms` }}>
-      <path d="M-75 -129.904H75L150 0 75 129.904H-75L-150 0Z" fill="#f1f1f1" />
-      {actions.map(action => {
-        const index = sectors.indexOf(action.key);
-        return <g key={action.key} data-action={action.key} className={`wheel-sector hex-wheel-${action.key}`}
-          transform={`rotate(${index * 60})`} role="button" aria-label={action.label}
-          aria-disabled={action.disabled || undefined} tabIndex={action.disabled ? -1 : 0}
-          onClick={event => { if (!event.detail && !action.disabled) action.onClick(); }}
-          onKeyDown={event => {
-            if (event.key === ' ' || event.key === 'Enter') {
-              event.preventDefault();
-              if (!event.repeat && !action.disabled) action.onClick();
-            }
-          }}>
-          <path className="wheel-wedge" d="M0 0L-75 -129.904H75Z" />
-          <path d="M0 0L-63.45 -109.904" stroke="#d0d0d0" strokeWidth=".8" />
-          <path d="M-75 -129.904H75L63.45 -109.904H-63.45Z" fill={colors[index]} />
-          <text x="0" y="-119" dominantBaseline="central" textAnchor="middle">{action.label}</text>
-          <image href={icons[action.key]} x="-17" y="-82" width="34" height="34" />
-        </g>;
-      })}
-      <circle r="40" fill="#f1f1f1" />
+      <defs>
+        <clipPath id={outlineId}>
+          <path d="M-75 -129.904H75L150 0 75 129.904H-75L-150 0Z" />
+        </clipPath>
+      </defs>
+      {/* Overscan the colored bands and antialias the perimeter once for all six sectors. */}
+      <g clipPath={`url(#${outlineId})`} shapeRendering="geometricPrecision">
+        <path d="M-61 -105H61L122 0 61 105H-61L-122 0Z" fill="#f1f1f1" />
+        {actions.map(action => {
+          const index = sectors.indexOf(action.key);
+          return <g key={action.key} data-action={action.key} className={`wheel-sector hex-wheel-${action.key}`}
+            transform={`rotate(${index * 60})`} role="button" aria-label={action.label}
+            aria-disabled={action.disabled || undefined} tabIndex={action.disabled ? -1 : 0}
+            onClick={event => { if (!event.detail && !action.disabled) action.onClick(); }}
+            onKeyDown={event => {
+              if (event.key === ' ' || event.key === 'Enter') {
+                event.preventDefault();
+                if (!event.repeat && !action.disabled) action.onClick();
+              }
+            }}>
+            <path className="wheel-wedge" d="M0 0L-62 -107H62Z" />
+            <path d="M0 0L-60.56 -104.904" stroke="#d0d0d0" strokeWidth=".8" />
+            <path d="M-78 -134H78L60.9 -104.904H-60.9Z" fill={colors[index]} />
+            <text x="0" y="-115" textAnchor="middle">{action.label}</text>
+            <image href={icons[action.key]} x="-17" y="-82" width="34" height="34" />
+          </g>;
+        })}
+        <circle r="40" fill="#f1f1f1" />
+      </g>
     </svg>
     <span className="hex-wheel-center" aria-hidden="true">Hex</span>
   </div>;

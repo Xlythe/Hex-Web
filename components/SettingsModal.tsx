@@ -19,7 +19,6 @@ import { ChevronDownIcon } from '../icons/ChevronDownIcon';
  * and Player 2's control type (Human/AI/Online) with AI difficulty.
  * For Online play, board size selection is restricted to specific allowed sizes,
  * and timer settings are adjusted: "Per Turn" is disallowed, "Per Game" uses specific durations and increments.
- * The Swap Rule is mandatory for Online play and the checkbox is disabled.
  * For AI play, timer settings are now configurable but only apply to the human player's turn. Increment is hidden for AI.
  * "Game Setup", "Player Profiles", and "Appearance" sections are collapsible.
  * Also includes settings for chat notifications and browser notification permissions.
@@ -41,8 +40,6 @@ interface SettingsModalProps {
   onDurationPerGameChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   settingsIncrementSeconds: string;
   onIncrementSecondsChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
-  settingsSwapRuleEnabled: boolean;
-  onSwapRuleChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   settingsChatNotificationsEnabled: boolean; // New prop for chat notification preference
   onChatNotificationsEnabledChange: (enabled: boolean) => void; // New prop for handling change
   browserNotificationPermission: NotificationPermission; // New prop for current browser permission
@@ -81,7 +78,6 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   settingsDurationPerTurn, onDurationPerTurnChange,
   settingsDurationPerGame, onDurationPerGameChange,
   settingsIncrementSeconds, onIncrementSecondsChange,
-  settingsSwapRuleEnabled, onSwapRuleChange,
   settingsChatNotificationsEnabled, onChatNotificationsEnabledChange, // Destructure new props
   browserNotificationPermission, onRequestBrowserNotificationPermission, // Destructure new props
   settingsError,
@@ -151,12 +147,23 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   }, [isOpen, player2ControlType, settingsInputSize, onSettingsInputSizeChange]);
 
 
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    if (!isOpen || !dialog.current) return;
+    const panel = dialog.current;
+    const trigger = document.activeElement;
+    panel.showModal();
+    return () => {
+      panel.close();
+      if (trigger instanceof HTMLElement || trigger instanceof SVGElement) trigger.focus({preventScroll: true});
+    };
+  }, [isOpen]);
   if (!isOpen) return null;
 
   const textInputBaseClasses = "mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 disabled:opacity-50 disabled:bg-gray-100 dark:disabled:bg-gray-700";
   const labelBaseClasses = "block text-sm font-medium text-theme-text-primary dark:text-theme-icon-dark";
-  const sectionClasses = "mb-4"; 
-  const fieldsetClasses = "mt-2 space-y-2"; 
+  const sectionClasses = "settings-group";
+  const fieldsetClasses = "settings-choices";
   const sectionTitleClasses = "text-lg font-semibold text-theme-text-primary dark:text-theme-icon-dark";
   const collapsibleButtonClasses = "w-full flex justify-between items-center text-left py-2 focus:outline-none";
   const playerProfileBlockClasses = "border border-theme-divider-light dark:border-theme-divider-dark rounded-md mb-3 flex p-0"; 
@@ -184,22 +191,17 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
-      role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" onClick={onClose}
-    >
-      <div
-        className="bg-theme-card-bg-light dark:bg-theme-card-bg-dark p-6 rounded-lg shadow-xl max-w-lg w-full text-theme-text-primary dark:text-theme-icon-dark overflow-y-auto max-h-[90vh] scrollbar-thin scrollbar-thumb-gray-400 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-between items-center mb-6">
+    <dialog ref={dialog} className="settings-dialog" aria-labelledby="settings-modal-title"
+      onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="settings-sheet">
+        <div className="settings-heading">
           <h2 id="settings-modal-title" className="text-2xl font-bold">Game Settings</h2>
           <button onClick={onClose} aria-label="Close settings" className="p-1 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark transition-colors focus:outline-none focus:ring-0">
             <CloseIcon className="w-6 h-6" />
           </button>
         </div>
 
-        <div className="space-y-1"> 
+        <div className="settings-content overflow-y-auto">
           <div className={sectionClasses}>
             <button type="button" onClick={() => setIsGameSetupOpen(!isGameSetupOpen)} className={collapsibleButtonClasses} aria-expanded={isGameSetupOpen} aria-controls="game-setup-content">
               <h3 className={sectionTitleClasses}>Game Setup</h3>
@@ -228,30 +230,14 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                         : "Select the grid dimensions (NxN)."}
                     </p>
                     </div>
-                    <div className="mb-4"> 
-                        <label className={`flex items-center space-x-2 mt-1 ${isPlayer2Online ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-                            <input
-                            type="checkbox" checked={settingsSwapRuleEnabled} onChange={onSwapRuleChange}
-                            className="form-checkbox h-5 w-5 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark"
-                            disabled={isPlayer2Online}
-                            />
-                            <span className={`${labelBaseClasses} ${isPlayer2Online ? 'opacity-70' : ''}`}>Enable Swap Rule</span>
-                        </label>
-                        <p className="mt-1 text-xs text-theme-text-subtle">
-                            Allows second player to take first player's opening move.
-                            {isPlayer2Online && <span className="font-semibold"> (Required for Online play)</span>}
-                        </p>
-                    </div>
-
                     <div>
                         <h3 className={`${labelBaseClasses} mb-3`}>Timer Settings</h3>
                         <fieldset className={fieldsetClasses}>
                             <legend className="sr-only">Timer Mode</legend>
                             {(['off', 'perTurn', 'perGame'] as TimerMode[]).map(mode => (
-                            <label key={mode} className={`flex items-center space-x-2 ${isPlayer2Online && mode === 'perTurn' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <label key={mode}>
                                 <input
                                 type="radio" name="timerMode" value={mode} checked={settingsTimerMode === mode} onChange={onTimerModeChange}
-                                className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark"
                                 disabled={isPlayer2Online && mode === 'perTurn'} 
                                 />
                                 <span className="capitalize text-sm">{mode === 'perTurn' ? 'Per Turn' : mode === 'perGame' ? 'Per Game' : 'Off'}</span>
@@ -345,12 +331,11 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                 <h4 className="text-md font-semibold text-theme-text-primary dark:text-theme-icon-dark">Player 2</h4>
                                 <fieldset>
                                     <legend className={`${labelBaseClasses} mb-1`}>Control</legend>
-                                    <div className="flex space-x-4 mt-1">
+                                    <div className="settings-choices">
                                         {(Object.values(PlayerControlType) as PlayerControlType[]).map(type => (
-                                            <label key={type} className="flex items-center space-x-1 cursor-pointer">
+                                            <label key={type}>
                                                 <input type="radio" name="player2ControlType" value={type} checked={player2ControlType === type}
-                                                    onChange={(e) => onPlayer2ControlTypeChange(e.target.value as PlayerControlType)}
-                                                    className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark" />
+                                                    onChange={(e) => onPlayer2ControlTypeChange(e.target.value as PlayerControlType)} />
                                                 <span className="text-sm capitalize">{type}</span>
                                             </label>
                                         ))}
@@ -373,10 +358,10 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                 {isPlayer2Ai && (
                                     <fieldset className="mt-2">
                                         <legend className={`${labelBaseClasses} mb-1`}>AI Difficulty</legend>
-                                        <div className="flex flex-wrap gap-3 mt-1">
+                                        <div className="settings-choices">
                                             {(Object.values(AiDifficulty) as AiDifficulty[]).map(level => (
-                                                <label key={level} className="flex items-center space-x-1 cursor-pointer">
-                                                    <input type="radio" name="aiDifficulty" value={level} checked={aiDifficulty === level} onChange={onAiDifficultyChange} className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark" />
+                                                <label key={level}>
+                                                    <input type="radio" name="aiDifficulty" value={level} checked={aiDifficulty === level} onChange={onAiDifficultyChange} />
                                                     <span className="text-sm capitalize">{level}</span>
                                                 </label>
                                             ))}
@@ -395,7 +380,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                 )}
             </div>
           
-           <div className={`${sectionClasses} border-t border-theme-divider-light dark:border-theme-divider-dark pt-4`}>
+           <div className={sectionClasses}>
                 <button type="button" onClick={() => setIsAppearanceOpen(!isAppearanceOpen)} className={collapsibleButtonClasses} aria-expanded={isAppearanceOpen} aria-controls="appearance-content">
                     <h3 className={sectionTitleClasses}>Appearance</h3>
                      <ChevronDownIcon className={`w-5 h-5 transform transition-transform duration-200 ${isAppearanceOpen ? 'rotate-180' : 'rotate-0'} text-theme-icon-light dark:text-theme-icon-dark`} />
@@ -405,8 +390,8 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                         <fieldset className={fieldsetClasses}>
                         <legend className="sr-only">Theme Mode</legend> 
                         {(['light', 'dark', 'system'] as ThemeMode[]).map(mode => (
-                            <label key={mode} className="flex items-center space-x-2 cursor-pointer">
-                            <input type="radio" name="theme" value={mode} checked={currentThemeMode === mode} onChange={onThemeChange} className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark" />
+                            <label key={mode}>
+                            <input type="radio" name="theme" value={mode} checked={currentThemeMode === mode} onChange={onThemeChange} />
                             <span className="capitalize text-sm">{mode}</span>
                             </label>
                         ))}
@@ -457,7 +442,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
           )}
         </div>
 
-        <div className="mt-8 pt-5 border-t border-theme-divider-light dark:border-theme-divider-dark flex justify-end space-x-3">
+        <div className="settings-actions">
           <button
             type="button" onClick={onClose}
             className="px-4 py-2 text-sm font-medium rounded-lg shadow-sm border border-gray-300 dark:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700 text-theme-text-primary dark:text-theme-icon-dark transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-yellow-500 dark:focus:ring-offset-theme-card-bg-dark"
@@ -472,7 +457,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 

@@ -1,3 +1,4 @@
+import { roomChangeMessage } from '../server/roomMessages';
 
 import React, {
   createContext,
@@ -329,12 +330,13 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         if (!isNaN(eventEidNum) && eventEidNum > highestEidProcessedThisBatch) highestEidProcessedThisBatch = eventEidNum;
         if (currentSid !== gameController.onlineOpponent?.sid) return;
         
-        const eventPlayerName = currentPlayersForEventContext.find(p => p.uid === event.uid)?.name || `User (${event.uid.substring(0,4)})`;
+        const eventPlayerName = currentPlayersForEventContext.find(p => p.uid === event.uid)?.name || `A player`;
         let systemMessageTextFromSpecificEvent: string | null = null;
 
         switch (event.type) {
           case 'MSG': _handleChatMessageEvent(event, currentPlayersForEventContext); break;
           case 'OPTIONS':
+            systemMessageTextFromSpecificEvent = roomChangeMessage(event.data, eventPlayerName);
             if (isInWaitingRoom) {
                 setWaitingRoomData(prev => {
                     if (!prev && !onlineGameSessionId) return null;
@@ -483,6 +485,11 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
               }
             }
             break;
+          case 'UNDODENY':
+            setUndoRequestState(UndoRequestState.DENIED);
+            setOpponentUndoRequestDetails(null);
+            systemMessageTextFromSpecificEvent = `${eventPlayerName} declined the undo request.`;
+            break;
           case 'UNDOASK': case 'UNDODONE':
             const undoSysMsg = _handleUndoEvent(event); 
             if (undoSysMsg) systemMessagesTextsAddedBySpecificEventsThisBatch.push(undoSysMsg);
@@ -560,10 +567,16 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
         setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
         const gameStartOptions = successResponse.gameOptions || waitingRoomData?.gameOptions;
+        const opponent = currentPlayersForEventContext.find(player =>
+          player.uid !== loggedInUser?.uid && (player.place === '1' || player.place === '2'));
+        if (opponent?.name) gameController.onlineOpponent?.setName(opponent.name);
         startGameFromGameSession(gameStartOptions || undefined);
-        const startMsg = "Game is starting!";
-        setOnlineGameStatusMessage(startMsg);
-        addSystemChatMessage(startMsg); 
+        if (successResponse.gameData?.board && /[12]/.test(successResponse.gameData.board)) {
+          gameController.reinitializeFromOnlineState(successResponse.gameData.board, currentPlayersForEventContext,
+            successResponse.sessionInfo, successResponse.gameData.moves);
+        }
+        setOnlineGameStatusMessage("");
+        addSystemChatMessage("Game started.");
       } else if ((successResponse.sessionInfo?.status === 'FINISHED' || successResponse.playerList?.some(player => player.stat === PlayerStat.WIN)) && gameController?.gamePhase !== GamePhase.GAME_OVER) {
         const finishMsg = "Game session has finished.";
         setOnlineGameStatusMessage(finishMsg);
@@ -623,7 +636,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     const timestamp = event.stamp || Math.floor(Date.now() / 1000);
 
     if (event.uid === loggedInUser?.uid) {
-      addSystemChatMessage(`Rematch created. Starting game ${newSid}.`, timestamp);
+      addSystemChatMessage(`Starting the rematch.`, timestamp);
       void _joinRestartedSession(newSid).catch(error => {
         setRematchOfferState(RematchOfferState.ERROR);
         setOnlineGameStatusMessage(`Could not start rematch: ${(error as Error).message}`);
@@ -688,7 +701,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setOnlineGameSessionId(successResponse.sid);
       setOnlineGameServer(successResponse.server);
       gameController.setOnlineGameSession(successResponse.sid, successResponse.server);
-      setOnlineGameStatusMessage(`Connecting to game room ${successResponse.sid}...`);
+      setOnlineGameStatusMessage(`Joining the room…`);
 
       const joinCommandResponse = await gameController.onlineOpponent!.sendCommand(null, loggedInUser);
       if (joinCommandResponse.error) throw new Error(`Failed to enter game session: ${(joinCommandResponse as IgUserRegistrationError).message}`);
@@ -705,7 +718,6 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setIsInWaitingRoom(true);
       setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
       setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
-      addSystemChatMessage(`Joined game room. Waiting for opponent.`);
       setOnlineGameStatusMessage("Waiting for opponent in game room.");
     } catch (err: any) {
       setOnlineGameStatusMessage(`Error finding game: ${err.message}`);
@@ -769,8 +781,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       createdSid = sid;
       setOnlineGameSessionId(sid); setOnlineGameServer(server);
       gameController.setOnlineGameSession(sid, server);
-      setOnlineGameStatusMessage(`Entering game room ${sid}...`);
-      addSystemChatMessage(`Game room ${sid} created by you.`, Math.floor(Date.now()/1000));
+      setOnlineGameStatusMessage(`Entering the room…`);
 
       // The original Android client performed the handler handshake immediately
       // after board creation; the server can discard an unclaimed board quickly.
@@ -778,7 +789,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       if (joinResponse.error) throw new Error(`Failed to enter created game: ${(joinResponse as IgUserRegistrationError).message}`);
       processEventsFromResponse(joinResponse, sid);
 
-      setOnlineGameStatusMessage(`Game ${sid} created. Setting up options...`);
+      setOnlineGameStatusMessage(`Preparing the game…`);
       const setupParamsForCommand: Record<string, string> = {
         boardSize: String(settings.boardSize),
         timerTotal: String(settings.timerMode === 'perGame' ? settings.timerDurationSeconds : 0),
@@ -788,7 +799,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       };
 
       const setupResponse = await gameController.onlineOpponent!.sendCommand('SETUP', loggedInUser, setupParamsForCommand);
-      if (setupResponse.error) throw new Error(`Failed to SETUP game options: ${(setupResponse as IgUserRegistrationError).message}`);
+      if (setupResponse.error) throw new Error(`Could not apply the game rules. ${(setupResponse as IgUserRegistrationError).message}`);
       processEventsFromResponse(setupResponse, sid);
 
       const joinSuccess = joinResponse as IgCommandHandlerSuccessResponse;
@@ -802,7 +813,6 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
       setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
       setOnlineGameStatusMessage("Game created. Waiting for opponent.");
-      addSystemChatMessage(`Game options set. Waiting for opponent.`, Math.floor(Date.now()/1000));
       return true;
     } catch (err: any) {
       setOnlineGameStatusMessage(`Error creating game: ${err.message}`);
@@ -837,7 +847,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     }
   }, [loggedInUser]);
 
-  const joinLobbyGame = useCallback(async (session: LobbyGameSession) => {
+  const joinLobbyGame = useCallback(async (session: Pick<LobbyGameSession, 'sid' | 'server'> & Partial<LobbyGameSession>) => {
     if (!loggedInUser || !gameController) {
       setOnlineGameStatusMessage("Login required to join."); return;
     }
@@ -845,21 +855,19 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setOnlineGameStatusMessage("You are already in a game. Leave it first to join another."); return;
     }
     setIsOnlineActionLoading(true);
-    setOnlineGameStatusMessage(`Connecting to game: ${session.sid}...`);
+    setOnlineGameStatusMessage(`Joining the room…`);
     try {
-      setOnlineGameSessionId(session.sid);
-      setOnlineGameServer(session.server);
       gameController.setOnlineGameSession(session.sid, session.server);
 
       const joinResponse = await gameController.onlineOpponent!.sendCommand(null, loggedInUser, {
-        fromLobby: 'true',
-        lobbyOwnerName: session.members.find(member => member.uid === session.ownerUid)?.name || 'Host',
-        lobbyHostUid: session.ownerUid,
+        fromLobby: session.members ? 'true' : 'false',
+        lobbyOwnerName: session.members?.find(member => member.uid === session.ownerUid)?.name || 'Host',
+        lobbyHostUid: session.ownerUid || '',
       });
       if (joinResponse.error) throw new Error(`Failed to enter game session: ${(joinResponse as IgUserRegistrationError).message}`);
       processEventsFromResponse(joinResponse, session.sid);
 
-      const occupiedPlaces = new Set(session.members.map(member => member.place));
+      const occupiedPlaces = new Set((joinResponse as IgCommandHandlerSuccessResponse).playerList?.map(member => member.place));
       const availablePlace: '1' | '2' = occupiedPlaces.has('1') ? '2' : '1';
       const placeResponse = await gameController.onlineOpponent!.sendCommand('PLACE', loggedInUser, {
         place: availablePlace,
@@ -867,6 +875,8 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       if (placeResponse.error) throw new Error(`Failed to take player seat: ${(placeResponse as IgUserRegistrationError).message}`);
       processEventsFromResponse(placeResponse, session.sid);
 
+      setOnlineGameSessionId(session.sid);
+      setOnlineGameServer(session.server);
       const joinSuccess = placeResponse as IgCommandHandlerSuccessResponse;
       setWaitingRoomData({
         sessionInfo: joinSuccess.sessionInfo || null,
@@ -878,11 +888,11 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setIsInWaitingRoom(true);
       setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
       setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
-      addSystemChatMessage(`Joined game ${session.sid}. Waiting for players/start.`, Math.floor(Date.now()/1000));
-      setOnlineGameStatusMessage(`Joined game ${session.sid}. Waiting for players/start.`);
+      setOnlineGameStatusMessage(`You joined the room.`);
     } catch (err: any) {
       setOnlineGameStatusMessage(`Error joining lobby game: ${err.message}`);
       _resetLocalOnlineState();
+      setLobbyError(err.message);
     } finally {
       setIsOnlineActionLoading(false);
     }
@@ -935,7 +945,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
 
   const unreadyPlayerSeat = useCallback(async () => {
     if (!loggedInUser || !onlineGameSessionId || !gameController?.onlineOpponent || !waitingRoomData) {
-      setOnlineGameStatusMessage("Cannot un-ready: session or user data missing.");
+      setOnlineGameStatusMessage("Rejoin the room to change your ready status.");
       return;
     }
     const localPlayerInRoom = waitingRoomData.playerList?.find(p => p.uid === loggedInUser.uid);
@@ -949,25 +959,24 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     }
 
     setIsOnlineActionLoading(true);
-    setOnlineGameStatusMessage("Un-readying...");
+    setOnlineGameStatusMessage("Updating your ready status…");
     try {
       const response = await gameController.onlineOpponent.sendCommand('PLACE', loggedInUser, { place: '0' });
       if (response.error) {
-        setOnlineGameStatusMessage(`Error un-readying: ${(response as IgUserRegistrationError).message}`);
+        setOnlineGameStatusMessage(`Could not update your ready status. ${(response as IgUserRegistrationError).message}`);
       } else {
         processEventsFromResponse(response, onlineGameSessionId);
         setOnlineGameStatusMessage("You are no longer ready.");
       }
     } catch (err: any) {
-      setOnlineGameStatusMessage(`Exception un-readying: ${err.message}`);
+      setOnlineGameStatusMessage(`Could not update your ready status. ${err.message}`);
     } finally {
       setIsOnlineActionLoading(false);
     }
   }, [loggedInUser, onlineGameSessionId, gameController, waitingRoomData, processEventsFromResponse]);
 
   const updateWaitingRoomGameSetup = useCallback(async (newSetupParams: WaitingRoomGameSetupParams) => {
-    if (!loggedInUser || !onlineGameSessionId || !gameController?.onlineOpponent || !waitingRoomData || !waitingRoomData.isCurrentUserHost) {
-      if (DEBUG && waitingRoomData && !waitingRoomData.isCurrentUserHost) console.warn("OnlinePlayManager: Attempted to update game setup by non-host.");
+    if (!loggedInUser || !onlineGameSessionId || !gameController?.onlineOpponent || !waitingRoomData) {
       return;
     }
     setIsOnlineActionLoading(true);
@@ -987,18 +996,18 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       } else {
         processEventsFromResponse(response, onlineGameSessionId);
         setWaitingRoomData(prev => prev ? { ...prev, isLoading: false } : null);
-        addSystemChatMessage(`Game settings updated by host.`, Math.floor(Date.now()/1000));
+
       }
     } catch (err: any) {
       setWaitingRoomData(prev => prev ? { ...prev, error: (err as Error).message, isLoading: false } : null);
     } finally {
       setIsOnlineActionLoading(false);
     }
-  }, [loggedInUser, onlineGameSessionId, gameController, waitingRoomData, processEventsFromResponse, addSystemChatMessage]);
+  }, [loggedInUser, onlineGameSessionId, gameController, waitingRoomData, processEventsFromResponse]);
 
   const signalReadyToStart = useCallback(async () => {
     if (!loggedInUser || !onlineGameSessionId || !gameController?.onlineOpponent || !waitingRoomData) {
-      setOnlineGameStatusMessage("Cannot signal ready: session or user data missing."); return;
+      setOnlineGameStatusMessage("Rejoin the room to ready up."); return;
     }
     const localPlayer = waitingRoomData.playerList?.find(p => p.uid === loggedInUser.uid);
     if (!localPlayer || localPlayer.place === "0") {
@@ -1011,15 +1020,20 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     setIsOnlineActionLoading(true);
     setOnlineGameStatusMessage("Signaling ready to start...");
     try {
-      const response = await gameController.onlineOpponent.sendCommand('START', loggedInUser, { lasteid: gameController.onlineOpponent.lastEventId });
+      const response = await gameController.onlineOpponent.sendCommand('START', loggedInUser, {
+        lasteid: gameController.onlineOpponent.lastEventId,
+        ...(waitingRoomData.gameOptions?.rulesRevision != null ? { rulesRevision: String(waitingRoomData.gameOptions.rulesRevision) } : {}),
+      });
       if (response.error) {
         setOnlineGameStatusMessage(`Error signaling ready: ${(response as IgUserRegistrationError).message}`);
       } else {
         processEventsFromResponse(response, onlineGameSessionId);
-        setOnlineGameStatusMessage("Ready signal sent. Waiting for server...");
+        if ((response as IgCommandHandlerSuccessResponse).sessionInfo?.status === 'INIT') {
+          setOnlineGameStatusMessage("Ready. Waiting for your opponent.");
+        }
       }
     } catch (err: any) {
-      setOnlineGameStatusMessage(`Exception signaling ready: ${err.message}`);
+      setOnlineGameStatusMessage(`Could not ready up. ${err.message}`);
     } finally {
       setIsOnlineActionLoading(false);
     }
@@ -1034,7 +1048,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     try {
       const response = await gameController.onlineOpponent.sendCommand('END', loggedInUser, { type: 'GIVEUP' });
       if (response.error) {
-        setOnlineGameStatusMessage(`Error forfeiting on server: ${(response as IgUserRegistrationError).message}. Forcing local end.`);
+        setOnlineGameStatusMessage(`Error forfeiting on server: ${(response as IgUserRegistrationError).message}. Your game has ended.`);
         const opponentSide = gameController.getEffectiveLocalPlayerSide() === Player.ONE ? Player.TWO : Player.ONE;
         addSystemChatMessage(`You forfeited the game.`, Math.floor(Date.now()/1000));
         gameController.endGame(opponentSide, WinReason.FORFEIT, null);
@@ -1042,7 +1056,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         processEventsFromResponse(response, onlineGameSessionId);
       }
     } catch (err: any) {
-      setOnlineGameStatusMessage(`Exception forfeiting: ${err.message}. Forcing local end.`);
+      setOnlineGameStatusMessage(`Exception forfeiting: ${err.message}. Your game has ended.`);
       const opponentSide = gameController.getEffectiveLocalPlayerSide() === Player.ONE ? Player.TWO : Player.ONE;
       addSystemChatMessage(`You forfeited the game due to an error.`, Math.floor(Date.now()/1000));
       gameController.endGame(opponentSide, WinReason.FORFEIT, null);
@@ -1276,7 +1290,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       }
       if (pollInFlightRef.current) return;
       pollInFlightRef.current = true;
-      lastPollStartedAtRef.current = Date.now();
+      lastPollStartedAtRef.current = performance.now();
 
       try {
         const response = await gameController.onlineOpponent.sendCommand('REFRESH', loggedInUser, {
@@ -1350,19 +1364,10 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
             setOnlineGameStatusMessage("Game has finished.");
           }
 
-          if (!isInWaitingRoom && successResponse.memberInfo?.active === '1' &&
-              successResponse.sessionInfo?.status === 'ACTIVE' &&
-              undoRequestState === UndoRequestState.IDLE && rematchOfferState === RematchOfferState.IDLE &&
-              currentDisplayState.gamePhase === GamePhase.PLAYING && currentDisplayState.isOnlineOpponent &&
-              gameController?.currentPlayerId === gameController?.getEffectiveLocalPlayerSide()) {
-            if (!onlineGameStatusMessage || onlineGameStatusMessage.startsWith("Server:") || onlineGameStatusMessage === "Game state updated after undo.") {
-               setOnlineGameStatusMessage("It's your turn!");
-            }
-          }
         }
       } catch (err: any) {
         console.error("OnlinePlayManager: Polling exception:", err);
-        setOnlineGameStatusMessage(`Polling connection error: ${err.message}`);
+        setOnlineGameStatusMessage(`Connection interrupted. ${err.message}`);
          if (isInWaitingRoom) { 
             setWaitingRoomData(prev => prev ? { ...prev, error: err.message, isLoading: false } : {
                  sessionInfo: null, playerList: [], gameOptions: null, isCurrentUserHost: false, isLoading: false, error: err.message
@@ -1375,7 +1380,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
 
     const runPoll = async () => {
       const remainingDelay = nextPollDelayMs(
-        Date.now(),
+        performance.now(),
         lastPollStartedAtRef.current,
         pollInterval,
       );
@@ -1405,10 +1410,8 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     loggedInUser, onlineGameSessionId, onlineGameServer, gameController,
     processEventsFromResponse, leaveOnlineGame, isOnlineActionLoading,
     isInWaitingRoom,
-    currentDisplayState.gamePhase, currentDisplayState.isOnlineOpponent,
-    startGameFromGameSession,
     undoRequestState, isAwaitingUndoBoardReset,
-    rematchOfferState, addSystemChatMessage
+    rematchOfferState
   ]);
 
   const contextValue = useMemo<OnlinePlayContextType>(() => ({

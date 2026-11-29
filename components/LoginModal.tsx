@@ -225,7 +225,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 type="button"
                 onClick={onSwitchToSignup}
                 disabled={isAuthLoading} // Use isAuthLoading from context
-                className="text-sm text-theme-link-dark dark:text-theme-link-dark-hover hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                className="text-sm text-theme-link-light dark:text-theme-link-dark hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Don't have an account? Sign Up
             </button>

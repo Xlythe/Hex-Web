@@ -114,6 +114,7 @@ export interface GameSessionContextType {
   /** Allows direct setting of completed games, e.g., for clearing history. */
   setCompletedGames: React.Dispatch<React.SetStateAction<CompletedGameEntry[]>>;
   /** Starts a new game based on the current `gameOptions`. Accepts optional server-confirmed options for online games. */
+  enterGame: () => void;
   startGame: (serverConfirmedOptions?: IgHandlerGameOptions) => void;
   /** Undoes the last move in the current game, if possible. */
   undoMove: () => void;
@@ -207,11 +208,13 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
     safeStorageSet('hexCompletedGames', JSON.stringify(completedGames.slice(0, 20).map(game => game.sourceReplay ? { id: game.id, sourceReplay: game.sourceReplay } : game)));
   }, [completedGames]);
 
+  const hasEnteredGame = React.useRef(false);
+
   // Effect to initialize or re-initialize GameController and ReplayService
   // when gameOptions or loggedInUser change.
   useEffect(() => {
     // Create a new GameController instance with current options and a callback to update `tick`.
-    const gc = new GameController(gameOptions, () => setTick(t => t + 1));
+    const gc = new GameController(gameOptions, () => setTick(t => t + 1), hasEnteredGame.current || gameOptions.player2ControlType === PlayerControlType.ONLINE);
     gc.setLoggedInUser(loggedInUser); // Pass logged-in user info to GameController.
     setGameController(gc);
 
@@ -404,6 +407,7 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
     if (replayService?.getGameToReplay()) {
         replayService.stopReplay(true, true); // Stop and clear its association with any game
     }
+    hasEnteredGame.current = true;
     gameController?.startGame(serverConfirmedOptions);
     setIsReplayListVisible(true); // Typically, show list or main game area after starting
   }, [gameController, replayService, setIsReplayListVisible]);
@@ -418,6 +422,7 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
 
   const stopReplayAndNewGame = useCallback(() => {
     replayService?.stopReplay(true, true); // clearGameAssociation = true -> gameToReplay = null
+    hasEnteredGame.current = true;
     gameController?.startGame();
     setIsReplayListVisible(true);
   }, [replayService, gameController, setIsReplayListVisible]);
@@ -505,6 +510,9 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
     currentDisplayState,
     completedGames,
     setCompletedGames,
+    enterGame: () => {
+      if (!hasEnteredGame.current && gameOptions.player2ControlType !== PlayerControlType.ONLINE) startGame();
+    },
     startGame,
     undoMove,
     makeMove,

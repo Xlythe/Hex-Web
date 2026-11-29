@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AiPlayerTree } from './AiPlayerTree';
+import { AiPlayerTree, winningMove } from './AiPlayerTree';
 import { GameController } from './GameController';
 import { GameOptions } from './GameOptions';
 import { AiDifficulty, BoardMatrix, Player, PlayerControlType } from './types';
@@ -29,6 +29,12 @@ describe('Tree bot', () => {
     blue[0][0] = Player.TWO;
     blue[1][0] = Player.TWO;
     expect(move(blue, Player.TWO)).toEqual({ r: 2, c: 0 });
+  });
+
+  it('selects a two-turn forced win over three- and four-turn wins', () => {
+    const position = Int8Array.of(0, 0, 0, 0, 0, 1, 2, 0, 0);
+    expect(winningMove(position, 3, 1, false)).toBe(2);
+    expect([...position]).toEqual([0, 0, 0, 0, 0, 1, 2, 0, 0]);
   });
 
   it('does not mutate the board and returns legal pie-rule choices', () => {

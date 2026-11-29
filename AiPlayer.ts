@@ -2,7 +2,7 @@
 import { BoardMatrix, Coordinate, Player, AiDifficulty } from './types';
 import { AiPlayerEasy } from './AiPlayerEasy';
 import { AiPlayerBee } from './AiPlayerBee';
-import { AiPlayerTree } from './AiPlayerTree';
+import { AiPlayerTree, winningMove } from './AiPlayerTree';
 
 /**
  * @interface AiStrategy
@@ -95,6 +95,12 @@ export class AiPlayer {
     const emptyCells = this.getEmptyCells(boardMatrix);
     if (emptyCells.length === 0) {
       return null;
+    }
+    if (!(this.strategy instanceof AiPlayerTree)) {
+      const size = boardMatrix.length;
+      const cells = Int8Array.from({length: size * size}, (_, i) => boardMatrix[i % size][Math.floor(i / size)] ?? 0);
+      const forced = winningMove(cells, size, playerSide, allowSwap);
+      if (forced >= 0) return {r: forced % size, c: Math.floor(forced / size)};
     }
     return this.strategy.getMove(boardMatrix, playerSide, emptyCells, allowSwap);
   }

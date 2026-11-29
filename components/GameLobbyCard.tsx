@@ -64,6 +64,8 @@ const GameLobbyCard: React.FC<GameLobbyCardProps> = ({ session, onJoin, isJoinin
    */
   const currentSessionStateUpper = session.state?.toUpperCase();
   const isGameWaiting = currentSessionStateUpper === GAME_STATUS_WAITING || currentSessionStateUpper === GAME_STATUS_INIT;
+  const status = isGameWaiting ? 'Waiting for players' : currentSessionStateUpper === 'ACTIVE' ? 'Playing'
+    : currentSessionStateUpper === 'FINISHED' ? 'Finished' : 'Unavailable';
 
   /**
    * Determines if the current user is eligible to join this game session.
@@ -90,13 +92,8 @@ const GameLobbyCard: React.FC<GameLobbyCardProps> = ({ session, onJoin, isJoinin
     buttonText = 'Full';
     buttonAriaLabelContext = 'Game is full.';
   } else if (!isGameWaiting) {
-    // Display the current game state (e.g., "Playing", "Finished") if not waiting.
-    // Gracefully handles potentially undefined or empty session.state.
-    const statusDisplay = session.state 
-      ? session.state.charAt(0).toUpperCase() + session.state.slice(1).toLowerCase() 
-      : 'Unavailable'; // Fallback if state is missing.
-    buttonText = statusDisplay;
-    buttonAriaLabelContext = `Game is ${session.state?.toLowerCase() || 'not available to join'}.`;
+    buttonText = status;
+    buttonAriaLabelContext = status;
   } else {
     buttonText = 'Join Game';
     // When joinable, the context is positive, or can be omitted for a simpler ARIA label if preferred.
@@ -132,17 +129,12 @@ const GameLobbyCard: React.FC<GameLobbyCardProps> = ({ session, onJoin, isJoinin
           Host: {hostName}
         </h3>
         
-        {/* Session ID and Server information. `break-all` helps manage long, unbreakable strings. */}
-        <p className="text-xs text-theme-text-subtle break-all">
-          Session ID: {session.sid} (Server: {session.server || "N/A"})
-        </p>
-        
         {/* Grid layout for other structured game parameters. */}
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-theme-text-subtle">
           <p>Players: {numPlayers}/{MAX_PLAYERS_HEX}</p>
           <p>Privacy: {session.priv === '1' ? 'Private' : 'Public'}</p>
           {/* Game status: Displayed in lowercase with a 'capitalize' CSS class for consistent title-casing. */}
-          <p className="capitalize">Status: {session.state?.toLowerCase() || "Unknown"}</p>
+          <p className="capitalize">Status: {status}</p>
           {/* Note: Game-specific settings like board size or timer are intentionally omitted
               if not available in the `session` data. */}
         </div>

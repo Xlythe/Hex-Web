@@ -40,3 +40,51 @@ test('a played win highlights only the minimum chain and exports the same finish
   expect(replay.result).toEqual({ winner: 1, reason: 'connection' });
   expect(replay.moveList.moveList).toHaveLength(7);
 });
+
+test('dropping an Android replay on the home screen plays the first stone', async ({page}) => {
+  await page.goto('/');
+  const transfer = await page.evaluateHandle(text => {
+    const data = new DataTransfer();
+    data.items.add(new File([text], 'match.rhex'));
+    return data;
+  }, await readFile(resolve('testdata/android-game.rhex'), 'utf8'));
+  await page.dispatchEvent('.hex-app-shell', 'drop', {dataTransfer: transfer});
+  await expect(page.getByRole('button', {name: /Cell .* Player 1 Piece/}).first()).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Open Chat'})).toHaveCount(0);
+});
+
+test('swap changes each player’s edges and preserves the opening stone on screen', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('hexGameLastBoardSize', '3');
+    localStorage.setItem('hexPlayer2ControlType', 'human');
+    localStorage.setItem('hexGameSwapRuleEnabled', 'false');
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Play', exact: true}).click();
+  const tile = (cell: string, owner: string) =>
+    page.getByRole('button', {name: 'Cell ' + cell + ' ' + owner});
+  const banner = page.locator('.hex-turn-banner');
+  const ribbon = page.locator('.hex-turn-banner[data-side="1"], .board-side-ribbon:visible');
+  const starter = await banner.locator('span').innerText();
+  const firstColor = await ribbon.evaluate(el => getComputedStyle(el).backgroundColor);
+  await tile('R1C2', 'Empty').click();
+  const secondColor = await ribbon.evaluate(el => getComputedStyle(el).backgroundColor);
+  const responder = await banner.locator('span').innerText();
+  await tile('R1C2', 'Player 1 Piece').click();
+  await expect(banner).toContainText(starter);
+  await expect(ribbon).toHaveCSS('background-color', secondColor);
+  await expect(tile('R1C2', 'Player 1 Piece').locator('polygon')).toHaveCSS('fill', firstColor);
+  for (const cell of ['R1C1', 'R2C2', 'R2C1', 'R3C3', 'R3C1']) {
+    await tile(cell, 'Empty').click();
+    if (cell === 'R1C1') {
+      await expect(banner).toContainText(responder);
+      await expect(ribbon).toHaveCSS('background-color', firstColor);
+      await expect(tile(cell, 'Player 2 Piece').locator('polygon')).toHaveCSS('fill', secondColor);
+    }
+  }
+  await expect(page.getByText(starter + ' Wins!', {exact: false})).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Export replay'}).click();
+  const replay = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
+  expect(replay.moveList.moveList[1].swap).toBe(true);
+});

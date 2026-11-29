@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CloseIcon } from '../icons/CloseIcon';
 import { api } from '../api';
 import type { IgUserProfileData, LoggedInUser, Standing } from '../types';
 
@@ -35,8 +36,14 @@ export function PlayerRecords({ user, close, account }: {
     return () => { active = false; };
   }, [tab, user, retry]);
 
-  return <dialog ref={dialog} className="hex-records" aria-labelledby="records-title" onCancel={close}>
-    <header><h2 id="records-title">Player records</h2><button onClick={close} aria-label="Close player records">×</button></header>
+  return <dialog ref={dialog} className="hex-records" aria-labelledby="records-title" onCancel={close}
+    onClick={event => {
+      if (event.target !== event.currentTarget) return;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) close();
+    }}>
+    <header><h2 id="records-title">Player records</h2><button onClick={close} aria-label="Close player records"><CloseIcon className="w-6 h-6" /></button></header>
     <nav aria-label="Player records">
       <button aria-pressed={tab === 'standings'} onClick={() => setTab('standings')}>Standings</button>
       <button aria-pressed={tab === 'achievements'} onClick={() => setTab('achievements')}>Achievements</button>

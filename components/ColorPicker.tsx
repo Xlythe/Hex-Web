@@ -1,4 +1,5 @@
 
+import { COLOR_PALETTE, COLOR_NAMES } from '../Constants';
 import React from 'react';
 
 interface ColorPickerProps {
@@ -19,7 +20,7 @@ interface ColorPickerProps {
  * arranged in a 2-3-2 hexagonal grid pattern with small spacing between them.
  * It allows users to pick a color, with visual states for selected,
  * disabled (e.g., taken by another player), and available colors.
- * Borders are achieved by layering two hexagons.
+ * The fill and selection stroke share a single hexagonal path.
  */
 const ColorPicker: React.FC<ColorPickerProps> = ({
   availableColors,
@@ -32,8 +33,6 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
   const baseHeightPx = size === 'sm' ? 30 : 40;
   const hexHeightStyle = `${baseHeightPx}px`;
   const hexWidthStyle = `${Math.round(baseHeightPx * (Math.sqrt(3) / 2))}px`;
-
-  const clipPathValue = 'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)';
 
   const colorsToDisplay = [...availableColors.slice(0, 7)];
   while (colorsToDisplay.length < 7) {
@@ -96,50 +95,23 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
             type="button"
             onClick={() => !isDisabled && onColorSelect(color)}
             disabled={isDisabled}
-            className={`
-              absolute transition-transform duration-150 ease-in-out focus:outline-none group
-              ${isSelected ? 'z-10 scale-110' : ''}
-              ${isDisabled ? 'opacity-40 cursor-not-allowed' : 'hover:scale-105'}
-            `}
+            className={`color-swatch absolute ${isDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
             style={{
+              color,
               width: hexWidthStyle,
               height: hexHeightStyle,
               top: `calc(50% + ${position.y}px)`, 
               left: `calc(50% + ${position.x}px)`, 
               transform: 'translate(-50%, -50%)', 
             }}
-            aria-label={`Select color ${color}${isSelected ? ' (selected)' : ''}${isDisabled ? ' (unavailable)' : ''}`}
+            aria-label={`Select color ${COLOR_NAMES[COLOR_PALETTE.findIndex(entry => entry === color)] || color}${isSelected ? ' (selected)' : ''}${isDisabled ? ' (unavailable)' : ''}`}
             aria-checked={isSelected}
             role="radio"
           >
-            {/* Outer Div (Border Layer) */}
-            <div
-              className={`
-                absolute inset-0 transition-colors duration-150 ease-in-out
-                ${isDisabled ? 'bg-transparent' : ''}
-                ${isSelected ? 'bg-gray-800 dark:bg-gray-100' : ''}
-                ${!isSelected && !isDisabled ? 'group-hover:bg-gray-400 dark:group-hover:bg-gray-500' : ''}
-                ${!isSelected && !isDisabled && !(typeof color === 'string' && color.startsWith('group-hover:')) ? 'bg-transparent' : ''}
-              `}
-              style={{
-                clipPath: clipPathValue,
-                WebkitClipPath: clipPathValue,
-              }}
-            />
-
-            {/* Inner Div (Color Fill Layer) */}
-            <div
-              className={`
-                absolute inset-0 transition-transform duration-150 ease-in-out
-                ${isSelected ? 'scale-[0.82]' : ''}
-                ${!isSelected && !isDisabled ? 'group-hover:scale-[0.92]' : 'scale-100'}
-              `}
-              style={{
-                backgroundColor: color,
-                clipPath: clipPathValue,
-                WebkitClipPath: clipPathValue,
-              }}
-            />
+            <svg aria-hidden="true" className="block h-full w-full" viewBox="0 0 26 30">
+              <polygon points="13,1.5 24.7,8.25 24.7,21.75 13,28.5 1.3,21.75 1.3,8.25"
+                fill="currentColor" strokeWidth="2.6" />
+            </svg>
           </button>
         );
       })}

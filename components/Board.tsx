@@ -139,6 +139,7 @@ const Board: React.FC<BoardProps> = ({
    * - `verticalOffset`: The pixel offset to center the scaled board content vertically.
    */
   const [layoutProps, setLayoutProps] = useState({
+    fillsLandscape: false,
     originalWidth: 0,
     originalHeight: 0,
     scale: 1,
@@ -158,7 +159,9 @@ const Board: React.FC<BoardProps> = ({
   useLayoutEffect(() => {
     const calculateScaleAndOffset = () => {
       if (boardWrapperRef.current) {
-        const wRef = boardWrapperRef.current; // The main div wrapping the board content.
+        const wRef = boardWrapperRef.current;
+        const wrapperComputedStyle = window.getComputedStyle(wRef);
+        const fillsLandscape = Boolean(wrapperComputedStyle.getPropertyValue('--board-surface-height').trim());
 
         // Constants for cell margins, affecting overall grid size calculation.
         const CELL_MARGIN_X = 1; // Horizontal margin between cells.
@@ -190,16 +193,14 @@ const Board: React.FC<BoardProps> = ({
 
         // Total original content dimensions including the grid and internal board padding.
         const originalContentWidth = calculatedHexGridPixelWidth + (2 * BOARD_INTERNAL_HORIZONTAL_PADDING_PX);
-        const originalContentHeight = calculatedHexGridPixelHeight + (2 * BOARD_INTERNAL_VERTICAL_PADDING_PX);
+        const originalContentHeight = calculatedHexGridPixelHeight + (fillsLandscape ? 0 : 2 * BOARD_INTERNAL_VERTICAL_PADDING_PX);
 
         // If calculated dimensions are zero (e.g., boardSize is 0), reset layout and exit.
         if (originalContentWidth === 0 || originalContentHeight === 0) {
-          setLayoutProps({ originalWidth: 0, originalHeight: 0, scale: 1, wrapperVerticalPadding: 0, horizontalOffset: 0, verticalOffset: 0 });
+          setLayoutProps({ fillsLandscape, originalWidth: 0, originalHeight: 0, scale: 1, wrapperVerticalPadding: 0, horizontalOffset: 0, verticalOffset: 0 });
           return;
         }
 
-        // Get the computed padding of the wrapper element.
-        const wrapperComputedStyle = window.getComputedStyle(wRef);
         const wrapperPaddingTop = parseFloat(wrapperComputedStyle.paddingTop) || 0;
         const wrapperPaddingBottom = parseFloat(wrapperComputedStyle.paddingBottom) || 0;
         const wrapperPaddingLeft = parseFloat(wrapperComputedStyle.paddingLeft) || 0;
@@ -226,7 +227,9 @@ const Board: React.FC<BoardProps> = ({
 
         // On a short landscape screen, leave room for the title, turn banner,
         // and controls so players can see the complete board before scrolling.
-        if (!isFullScreen && window.innerHeight <= 500) {
+        if (fillsLandscape) {
+          availableHeightInWrapperContentBox = wRef.clientHeight - wrapperPaddingTop - wrapperPaddingBottom;
+        } else if (!isFullScreen && window.innerHeight <= 500) {
           availableHeightInWrapperContentBox = Math.max(145, window.innerHeight * .78);
         }
 
@@ -263,6 +266,7 @@ const Board: React.FC<BoardProps> = ({
 
         // Update the state with the new layout properties.
         setLayoutProps({
+          fillsLandscape,
           originalWidth: originalContentWidth,
           originalHeight: originalContentHeight,
           scale: newScale,
@@ -317,7 +321,7 @@ const Board: React.FC<BoardProps> = ({
     height: layoutProps.originalHeight > 0 ? `${layoutProps.originalHeight}px` : 'auto',
     position: isFullScreen ? 'absolute' : 'relative', // Absolute for fullscreen to use top/left offsets
     left: layoutProps.horizontalOffset > 0 ? `${layoutProps.horizontalOffset}px` : '0px',
-    top: isFullScreen && layoutProps.verticalOffset > 0 ? `${layoutProps.verticalOffset}px` : '0px', // Apply vertical offset in fullscreen
+    top: (isFullScreen || layoutProps.fillsLandscape) && layoutProps.verticalOffset > 0 ? `${layoutProps.verticalOffset}px` : '0px',
     visibility: layoutProps.originalWidth > 0 ? 'visible' : 'hidden',
     overflow: 'visible',
   };
@@ -328,15 +332,20 @@ const Board: React.FC<BoardProps> = ({
    * In non-fullscreen mode, its height is dynamically set to fit the scaled content plus its own padding.
    * `minHeight` provides a fallback if originalHeight is 0 (e.g., during initial render).
    */
+  const boardHeight = layoutProps.originalHeight * layoutProps.scale
+    + layoutProps.wrapperVerticalPadding
+    + (layoutProps.fillsLandscape ? 2 * layoutProps.verticalOffset : 0);
   const boardWrapperDynamicStyle: React.CSSProperties = isFullScreen ? {
     // Fullscreen wrapper is just a container; scalableContent positions itself.
   } : {
     height: layoutProps.originalHeight > 0
-      ? `${(layoutProps.originalHeight * layoutProps.scale) + layoutProps.wrapperVerticalPadding}px`
+      ? `var(--board-surface-height, ${boardHeight}px)`
       : 'auto',
     minHeight: layoutProps.originalHeight === 0 ? '100px' : undefined,
   };
   
+  const gridWidth = (layoutProps.originalWidth - 2 * BOARD_INTERNAL_HORIZONTAL_PADDING_PX) * layoutProps.scale;
+
   // Base CSS classes for the board wrapper.
   const baseWrapperClasses = "hex-board relative block"; // `relative` for absolute positioning of fullscreen button and scalable content.
   // Fullscreen specific classes: take full parent dimensions and apply a contrasting background.
@@ -351,14 +360,20 @@ const Board: React.FC<BoardProps> = ({
       style={boardWrapperDynamicStyle}
       aria-label="Game Board Area" // Accessibility: Label for the board container.
     >
+      {currentPlayer === Player.TWO && gridWidth > 0 && !isFullScreen && (
+        <div className="board-side-ribbon" aria-hidden="true" style={{
+          width: gridWidth,
+          // Android BoardView centers the two ends one third of the board height from opposite corners.
+          clipPath: `polygon(${boardHeight / 6}px 0, ${boardHeight / 2}px 0, calc(100% - ${boardHeight / 6}px) 100%, calc(100% - ${boardHeight / 2}px) 100%)`,
+        }} />
+      )}
       {/* This div is the one that gets scaled. It contains the hex grid. */}
       <div style={scalableContentStyle} role="grid" aria-rowcount={boardSize} aria-colcount={boardSize}>
         {/* Container for the actual hexagonal grid cells. Includes internal padding. */}
         <div style={{ 
             display: 'flex', 
             flexDirection: 'column', // Rows are stacked vertically.
-            paddingTop: `${BOARD_INTERNAL_VERTICAL_PADDING_PX}px`,
-            paddingBottom: `${BOARD_INTERNAL_VERTICAL_PADDING_PX}px`,
+            paddingBlock: layoutProps.fillsLandscape ? 0 : BOARD_INTERNAL_VERTICAL_PADDING_PX,
             paddingLeft: `${BOARD_INTERNAL_HORIZONTAL_PADDING_PX}px`,
             paddingRight: `${BOARD_INTERNAL_HORIZONTAL_PADDING_PX}px`,
         }}>

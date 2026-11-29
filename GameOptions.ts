@@ -4,7 +4,7 @@ import {
   DEFAULT_TIMER_SETTINGS, MIN_TIMER_DURATION_PER_TURN, MAX_TIMER_DURATION_PER_TURN,
   MIN_TIMER_DURATION_PER_GAME, MAX_TIMER_DURATION_PER_GAME,
   DEFAULT_SWAP_RULE_ENABLED,
-  DEFAULT_PLAYER_1_PROFILE_BASE, DEFAULT_PLAYER_2_PROFILE_BASE, COLOR_PALETTE, ColorPaletteType,
+  DEFAULT_PLAYER_1_PROFILE_BASE, DEFAULT_PLAYER_2_PROFILE_BASE, COLOR_PALETTE, ColorPaletteType, migratePlayerColor,
   AI_NAME, ONLINE_OPPONENT_NAME, DEFAULT_PLAYER_2_CONTROL_TYPE, DEFAULT_AI_DIFFICULTY,
   ALLOWED_ONLINE_GAME_DURATIONS_SECONDS, ALLOWED_INCREMENT_SECONDS,
   DEFAULT_ONLINE_GAME_DURATION_SECONDS, DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS,
@@ -88,6 +88,7 @@ export class GameOptions {
     if (!this.player1Profile.name) {
         this.player1Profile.name = DEFAULT_PLAYER_1_PROFILE_BASE.name;
     }
+    this.player1Profile.color = migratePlayerColor(this.player1Profile.color);
     if (!COLOR_PALETTE.includes(this.player1Profile.color as ColorPaletteType)) {
         this.player1Profile.color = DEFAULT_PLAYER_1_PROFILE_BASE.color;
     }
@@ -103,6 +104,7 @@ export class GameOptions {
             this.player2Profile.name = DEFAULT_PLAYER_2_PROFILE_BASE.name;
         }
     }
+    this.player2Profile.color = migratePlayerColor(this.player2Profile.color);
     if (!COLOR_PALETTE.includes(this.player2Profile.color as ColorPaletteType)) {
         this.player2Profile.color = DEFAULT_PLAYER_2_PROFILE_BASE.color;
     }
@@ -191,11 +193,6 @@ export class GameOptions {
     const boardSize = boardSizeStr ? parseInt(boardSizeStr, 10) : DEFAULT_BOARD_SIZE;
     
     const timerSettingsStored = safeStorageGet('hexGameTimerSettings');
-    const swapRuleEnabled = safeStorageJson(
-      'hexGameSwapRuleEnabled',
-      DEFAULT_SWAP_RULE_ENABLED,
-    );
-    
     const themeMode = (safeStorageGet('hexGameThemeMode') as ThemeMode | null) || 'system';
 
     const player2LocalName = safeStorageGet('hexPlayer2LocalName') || DEFAULT_PLAYER_2_PROFILE_BASE.name;
@@ -249,7 +246,7 @@ export class GameOptions {
     const options = new GameOptions(
         (isNaN(boardSize) || boardSize < MIN_BOARD_SIZE || boardSize > MAX_BOARD_SIZE) ? DEFAULT_BOARD_SIZE : boardSize,
         loadedTimerSettings,
-        swapRuleEnabled,
+        true,
         p1Profile,
         p2Profile,
         themeMode,
@@ -271,7 +268,6 @@ export class GameOptions {
   public save(): void {
     safeStorageSet('hexGameLastBoardSize', String(this.boardSize));
     safeStorageSet('hexGameTimerSettings', JSON.stringify(this.timerSettings));
-    safeStorageSet('hexGameSwapRuleEnabled', JSON.stringify(this.swapRuleEnabled));
     safeStorageSet('hexPlayer1Profile', JSON.stringify(this.player1Profile));
     safeStorageSet('hexPlayer2Profile', JSON.stringify(this.player2Profile));
     safeStorageSet('hexGameThemeMode', this.themeMode);

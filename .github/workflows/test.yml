@@ -17,6 +17,16 @@ jobs:
       - run: python3 -m unittest discover -s mirror
       - run: pnpm exec playwright install --with-deps chrome
       - run: pnpm exec playwright test
+      - name: Compare both seats against a local Hex server
+        env:
+          PORT: '18896'
+          VITE_USE_REAL_API: 'true'
+          VITE_IGGC_API_BASE_URL: http://127.0.0.1:18896
+        run: |
+          HEX_MIRROR_DB="$RUNNER_TEMP/hex-turns.sqlite3" python3 mirror/server.py &
+          mirror_pid=$!
+          trap 'kill "$mirror_pid"' EXIT
+          pnpm exec playwright test -g 'Player 2 turn from both seats' --retries=0
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
