@@ -35,6 +35,9 @@ test('two real clients can join, start, move, and chat', async ({ browser }) => 
   await host.getByTestId('is-hidden-checkbox').check();
   await host.getByTestId('submit-create-game-button').click();
   await expect(host.getByRole('button', { name: 'Open Chat' })).toBeVisible({ timeout: 20_000 });
+  const blue = host.getByRole('radio', {name: /^Select color #3b82f6/});
+  await blue.click();
+  await expect(blue).toBeChecked();
   await guest.getByRole('button', { name: 'Browse Games' }).click();
   await expect(guest.getByRole('heading', { name: 'Game Lobby' })).toBeVisible();
   await expect(guest.getByRole('button', { name: `Join game hosted by ${hostName}` })).toHaveCount(0);

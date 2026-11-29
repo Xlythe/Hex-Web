@@ -140,6 +140,8 @@ const WaitingRoomScreen: React.FC = () => {
 
   const canEditRules = currentUserData?.place === '1' || currentUserData?.place === '2';
   const currentUserPlayerPlace = currentUserData?.place; 
+  const otherSeat = currentUserPlayerPlace === '1' ? '2' : '1';
+  const hasOpponent = playerList?.some(player => player.place === otherSeat);
   const isCurrentUserPlayerReady = currentUserData?.stat === PlayerStat.OFFERSTART; 
 
   const canInteractGlobally = !isOnlineActionLoading && !isWaitingRoomDataLoading; // Renamed for clarity
@@ -304,7 +306,7 @@ const WaitingRoomScreen: React.FC = () => {
         {canEditRules && <fieldset disabled={!canInteractGlobally}>
           <legend>Your color</legend>
           <ColorPicker availableColors={[...COLOR_PALETTE]} selectedColor={getPlayerHexColor(currentUserPlayerPlace!)}
-            disabledColor={getPlayerHexColor(currentUserPlayerPlace === '1' ? '2' : '1')}
+            disabledColor={hasOpponent ? getPlayerHexColor(otherSeat) : null}
             onColorSelect={color => updateWaitingRoomGameSetup({color})} />
         </fieldset>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">

@@ -371,8 +371,13 @@ def command(db, values):
         updated = {**options, "boardSize": size, "timerTotal": total, "timerInc": increment}
         if "color" in values:
             color = values["color"].lower()
-            if color not in COLORS or color == options[f"color{3 - seat}"]:
+            if color not in COLORS:
                 raise ValueError("Choose an available player color.")
+            other_seat = 3 - seat
+            if color == options[f"color{other_seat}"]:
+                if db.execute("SELECT 1 FROM members WHERE sid=? AND seat=?", (sid, other_seat)).fetchone():
+                    raise ValueError("Choose an available player color.")
+                updated[f"color{other_seat}"] = options[f"color{seat}"]
             updated[f"color{seat}"] = color
         for key in ("scored", "private"):
             if key in values:

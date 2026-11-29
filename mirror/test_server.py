@@ -73,6 +73,10 @@ class MirrorTest(unittest.TestCase):
 
     def test_private_rules_colors_and_readiness(self):
         sid = self.call("/api_board_create.php", **self.first, private="1").findtext("sid")
+        # The vacant guest seat must not reserve blue against the host.
+        alone = self.handler(self.first, sid, "SETUP", color="#3b82f6")
+        self.assertEqual("#3b82f6", alone.findtext("gameOptions/color1"))
+        self.assertEqual("#ef4444", alone.findtext("gameOptions/color2"))
         self.handler(self.second, sid)
         self.handler(self.second, sid, "PLACE", place="2")
         self.handler(self.first, sid, "SETUP", timerTotal="300")

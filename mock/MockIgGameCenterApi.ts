@@ -837,8 +837,10 @@ export class MockIgGameCenterApi {
         const seat = boardSession.playerPlaces.get(params.uid);
         if (seat !== '1' && seat !== '2') return {error: true, message: 'Take a seat before changing rules.'};
         const before = {color1: COLOR_PALETTE[0], color2: COLOR_PALETTE[1], ...boardSession.gameOptions};
-        const rivalColor = seat === '1' ? before.color2 : before.color1;
-        if (params.color && (!COLOR_PALETTE.some(color => color === params.color) || rivalColor === params.color))
+        const otherSeat = seat === '1' ? '2' : '1';
+        const rivalColor = before[`color${otherSeat}`];
+        const otherSeatTaken = Array.from(boardSession.playerPlaces.values()).includes(otherSeat);
+        if (params.color && (!COLOR_PALETTE.some(color => color === params.color) || (rivalColor === params.color && otherSeatTaken)))
           return {error: true, message: 'Choose an available player color.'};
         if (params.private !== undefined && params.uid !== boardSession.ownerUid && params.private !== before.private)
           return {error: true, message: 'Only the host can change room visibility.'};
@@ -864,6 +866,7 @@ export class MockIgGameCenterApi {
 
         boardSession.gameOptions = {
             ...before,
+            ...(params.color === rivalColor ? { [`color${otherSeat}`]: before[`color${seat}`] } : {}),
             ...(params.color ? { [`color${seat}`]: params.color } : {}),
             boardSize: newBoardSize || boardSession.boardSize,
             timerTotal: params.timerTotal ? parseInt(params.timerTotal, 10) : (boardSession.gameOptions?.timerTotal ?? 0), 
