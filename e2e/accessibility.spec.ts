@@ -35,6 +35,17 @@ for (const theme of ['light', 'dark']) {
     const music = centers[centers.length - 1];
     expect(Math.abs(music.y - centers[0].y)).toBeLessThan(2);
     expect(music.x - centers[0].x).toBeGreaterThan(100);
+    await page.getByRole('button', {name: 'Open Help'}).click();
+    const rules = page.locator('.game-rules');
+    const surface = luminance(await rules.evaluate(el => getComputedStyle(el).backgroundColor));
+    const rulesText = await rules.locator('h2, h3, p, li, li > span').evaluateAll(nodes =>
+      nodes.map(node => getComputedStyle(node).color));
+    expect(rulesText.length).toBeGreaterThan(10);
+    for (const color of rulesText) {
+      const ink = luminance(color);
+      expect((Math.max(ink, surface) + .05) / (Math.min(ink, surface) + .05)).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.getByRole('button', {name: 'Close help'}).click();
     const settings = page.getByRole('button', {name: 'Open Settings'});
     await settings.press('Enter');
     await expect(page.getByRole('dialog')).toBeVisible();
