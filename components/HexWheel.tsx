@@ -23,6 +23,11 @@ interface Props {
 const sectors = ['play', 'settings', 'online', 'replay', 'help', 'account'];
 const colors = [1, 0, 4, 3, 2, 5].map(i => COLOR_PALETTE[i]);
 
+// Degrees per second and degrees per second squared, shared with the Android wheel.
+const maxFlingSpeed = 1080;
+const flingDeceleration = 320;
+const minFlingSpeed = 150;
+
 interface DragState {
   pointerId: number;
   action?: Action;
@@ -84,8 +89,9 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
         current.lastX * x + current.lastY * y) * 180 / Math.PI;
       current.rotation += delta;
       if (elapsed > 0) {
-        const speed = Math.max(-720, Math.min(720, delta * 1000 / elapsed));
-        current.velocity += (speed - current.velocity) * (1 - Math.exp(-elapsed / 45));
+        const speed = Math.max(-maxFlingSpeed, Math.min(maxFlingSpeed, delta * 1000 / elapsed));
+        current.velocity = current.velocity === 0 ? speed
+          : speed + (current.velocity - speed) * Math.exp(-elapsed / 32);
       }
       setRotation(current.rotation);
     } else {
@@ -101,9 +107,13 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
     if (!current || current.pointerId !== event.pointerId) return;
     if (!cancelled) onPointerMove(event);
     delete event.currentTarget.dataset.dragging;
-    const speed = cancelled || event.timeStamp - current.lastTime > 80 ? 0 : current.velocity;
-    const destination = Math.round((current.rotation + speed * Math.abs(speed) / 1800) / 60) * 60;
-    setSettleDuration(Math.min(800, Math.max(180, 1000 * Math.sqrt(2 * Math.abs(destination - current.rotation) / 900))));
+    const age = event.timeStamp - current.lastTime;
+    const speed = cancelled ? 0 : current.velocity * Math.max(0, Math.min(1, (120 - age) / 88));
+    const fling = Math.abs(speed) >= minFlingSpeed;
+    const travel = fling ? speed * Math.abs(speed) / (2 * flingDeceleration) : 0;
+    const destination = Math.round((current.rotation + travel) / 60) * 60;
+    // A quadratic ease-out travels at twice its average speed on release and ends at rest.
+    setSettleDuration(fling ? 2000 * Math.abs((destination - current.rotation) / speed) : 220);
     setRotation(destination);
     drag.current = null;
     if (!cancelled && !current.moved) current.action?.onClick();

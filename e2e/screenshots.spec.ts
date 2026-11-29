@@ -231,6 +231,44 @@ test('wheel flick carries farther than a paused drag and snaps to a sector', asy
   }
 });
 
+test('a fast reverse wheel fling keeps moving after a second and slows into a face', async ({ page, context }) => {
+  const wheel = page.locator('.hex-wheel');
+  const box = (await wheel.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2, radius = box.width * .32;
+  const input = await context.newCDPSession(page);
+  const start = await page.evaluate(() => performance.timeOrigin + performance.now());
+  for (const [i, angle] of [0, -.4, -.8, -1.2].entries()) {
+    await input.send('Input.dispatchMouseEvent', {
+      type: i === 0 ? 'mousePressed' : 'mouseMoved', button: 'left', buttons: 1, clickCount: 1,
+      x: x + radius * Math.sin(angle), y: y - radius * Math.cos(angle), timestamp: (start + 32 * i) / 1000,
+    });
+  }
+  await input.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1,
+    x: x + radius * Math.sin(-1.2), y: y - radius * Math.cos(-1.2), timestamp: (start + 100) / 1000 });
+  const art = wheel.locator('svg');
+  await expect.poll(() => art.evaluate(svg => svg.getAnimations().length)).toBe(1);
+  const motion = await art.evaluate(svg => {
+    const animation = svg.getAnimations()[0];
+    animation.pause();
+    const duration = Number(animation.effect!.getComputedTiming().duration);
+    const angleAt = (ms: number) => {
+      animation.currentTime = ms;
+      const matrix = new DOMMatrix(getComputedStyle(svg).transform);
+      return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+    };
+    const turn = (ms: number) => (angleAt(ms + 50) - angleAt(ms) + 540) % 360 - 180;
+    const middle = turn(1000), end = turn(duration - 100);
+    animation.finish();
+    return { middle, end, duration, destination: parseFloat(svg.style.transform.slice(7)) };
+  });
+  expect(motion.duration).toBeGreaterThan(1500);
+  expect(motion.destination).toBeLessThan(-360);
+  expect(Math.abs(motion.destination % 60)).toBe(0);
+  expect(motion.middle).toBeLessThan(-4);
+  expect(motion.end).toBeGreaterThan(motion.middle);
+  expect(motion.end).toBeLessThan(0);
+});
+
 test('board actions undo, confirm restart and resume after exit', async ({ page }) => {
   const cell = page.getByRole('button', { name: /^Cell R1C1 / });
   const undo = page.getByRole('button', { name: 'Undo last move' });
