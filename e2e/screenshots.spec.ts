@@ -115,6 +115,33 @@ test('Android inspired wheel opens its menu destinations', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Game Settings' })).toBeVisible();
 });
 
+test('wheel edge blends the Online band directly into its shadow', async ({ page }) => {
+  const wheel = page.locator('.hex-wheel-art');
+  const sector = page.locator('.hex-wheel-online');
+  const bandColor = await sector.locator('path[fill]').evaluate(el => getComputedStyle(el).fill);
+  const [red, , blue] = bandColor.match(/\d+/g)!.map(Number);
+
+  for (const angle of [0, 17]) {
+    await wheel.evaluate((svg, angle) => { svg.style.transform = `rotate(${angle}deg)`; }, angle);
+    const clip = await sector.evaluate(el => {
+      // Sample the outer slope away from the label, vertices and adjacent colors.
+      const point = new DOMPoint(-38, -129.904).matrixTransform((el as SVGGElement).getScreenCTM()!);
+      return { x: Math.floor(point.x) - 4, y: Math.floor(point.y) - 4, width: 8, height: 8 };
+    });
+    const png = await page.screenshot({ clip, scale: 'css', animations: 'disabled' });
+    const pixels = await page.evaluate(async data => {
+      const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob());
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      return Array.from(ctx.getImageData(0, 0, bitmap.width, bitmap.height).data);
+    }, png.toString('base64'));
+    const reds = pixels.filter((_, i) => i % 4 === 0);
+    // A pale underlayer raises red above the band's red at partially covered pixels.
+    expect(Math.max(...reds)).toBeLessThanOrEqual(red + 2);
+    expect(reds.some((r, i) => pixels[4 * i + 2] - r > 2 && pixels[4 * i + 2] - r < blue - red - 2)).toBe(true);
+  }
+});
+
 test('wheel follows a swipe and its labels rotate with it', async ({ page }) => {
   const wheel = page.locator('.hex-wheel');
   const bounds = await wheel.boundingBox();
@@ -248,7 +275,12 @@ test('new-game confirmation page', async ({ page }) => {
 
 test('online login-required, login, and signup pages', async ({ page }) => {
   await configureOnlinePlay(page);
+  const back = page.getByRole('button', { name: 'Back to main menu' });
+  await expect(back).toHaveText('');
   await screenshot(page, 'online-login-required');
+  await back.click();
+  await page.locator('.hex-wheel-online').click();
+  await expect(page.getByRole('heading', {name: 'Online Play Requires Login'})).toBeVisible();
 
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page.getByRole('heading', { name: 'Login', exact: true })).toBeVisible();
@@ -313,6 +345,9 @@ test('online game and chat pages', async ({ page }) => {
   expect(centers.length).toBeGreaterThanOrEqual(5);
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
   await expect(page.locator('.hex-turn-banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  const clock = page.locator('.hex-board-stage').getByRole('timer');
+  await expect(clock).toBeVisible();
+  await expect(clock).toHaveText(/^Time left\d+:\d{2}$/);
   await expect(page.locator('.game-footer')).toHaveCount(0);
   await screenshot(page, 'online-game');
 
@@ -336,6 +371,7 @@ test('online game and chat pages', async ({ page }) => {
       expect(bounds.width).toBe(view.width);
     }
   };
+  await expect(clock).toBeHidden();
   await checkPanel(page.viewportSize()!.height >= 540 && page.viewportSize()!.width >= 700);
   await screenshot(page, 'game-chat');
   if (page.viewportSize()!.width === 1280) {
@@ -351,6 +387,7 @@ test('online game and chat pages', async ({ page }) => {
     await checkPanel(false);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', {name: 'Open Chat'})).toBeFocused();
+    await expect(clock).toBeVisible();
   }
 });
 

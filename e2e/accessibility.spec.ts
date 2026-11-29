@@ -9,15 +9,14 @@ function luminance(rgb: string): number {
 }
 
 for (const theme of ['light', 'dark']) {
-  test(`menu labels and sign-up link are readable in the ${theme} theme`, async ({ page }) => {
+  test(`plain white menu labels and sign-up link contrast in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript(mode => localStorage.setItem('hexGameThemeMode', mode), theme);
     await page.goto('/');
     const labels = page.locator('.wheel-sector text');
     await expect(labels).toHaveCount(6);
     for (const label of await labels.all()) {
       await expect(label).toHaveCSS('fill', 'rgb(255, 255, 255)');
-      const outline = luminance(await label.evaluate(el => getComputedStyle(el).stroke));
-      expect(1.05 / (outline + .05)).toBeGreaterThanOrEqual(4.5);
+      await expect(label).toHaveCSS('stroke', 'none');
     }
     await page.locator('.hex-wheel-online').click();
     await page.getByRole('button', {name: 'Login', exact: true}).click();
@@ -32,20 +31,30 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(mode => {
       localStorage.setItem('hexGameThemeMode', mode);
       localStorage.setItem('hexPlayer2ControlType', 'human');
-      localStorage.setItem('hexGameTimerSettings', JSON.stringify({mode: 'perGame', durationPerGame: 300, incrementSeconds: 5}));
+      localStorage.setItem('hexGameTimerSettings', JSON.stringify({mode: mode === 'light' ? 'perGame' : 'perTurn', durationPerGame: 300, durationPerTurn: 30, incrementSeconds: 5}));
     }, theme);
     await page.goto('/');
     await page.getByRole('button', {name: 'Play', exact: true}).press('Enter');
     await expect(page.locator('.hex-wheel')).toBeHidden();
-    const clock = page.getByRole('timer');
-    await expect(clock).toBeVisible();
-    const background = luminance(await clock.evaluate(e => getComputedStyle(e).backgroundColor));
-    const colors = await clock.locator('span').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).color));
-    expect(colors.length).toBeGreaterThanOrEqual(4);
-    for (const color of colors) {
-      const ink = luminance(color);
-      expect((Math.max(ink, background) + .05) / (Math.min(ink, background) + .05)).toBeGreaterThanOrEqual(4.5);
-    }
+    const board = page.locator('.hex-board-stage');
+    const clock = board.getByRole('timer');
+    const activePlayer = board.locator('.hex-turn-name');
+    const first = await activePlayer.innerText();
+    await expect(clock).toHaveAccessibleName('Time left for ' + first);
+    await expect(clock).toHaveText(/^Time left\d+:\d{2}$/);
+    await expect(page.getByRole('timer')).toHaveCount(1);
+    const ribbon = board.locator('.hex-turn-banner');
+    const background = luminance(await ribbon.evaluate(el => getComputedStyle(el).backgroundColor));
+    const ink = luminance(await clock.evaluate(el => getComputedStyle(el).color));
+    expect((Math.max(ink, background) + .05) / (Math.min(ink, background) + .05)).toBeGreaterThanOrEqual(4.5);
+    const box = (await clock.boundingBox())!;
+    const stripe = (await ribbon.boundingBox())!;
+    expect(box.x).toBeGreaterThan(stripe.x + stripe.width / 2);
+    expect(box.y).toBeGreaterThanOrEqual(stripe.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(stripe.y + stripe.height);
+    await page.getByRole('button', {name: 'Cell R1C1 Empty', exact: true}).click();
+    await expect(activePlayer).not.toHaveText(first);
+    await expect(clock).toHaveAccessibleName('Time left for ' + await activePlayer.innerText());
     const actions = page.getByRole('group', {name: 'Game actions'});
     const centers = await actions.getByRole('button').evaluateAll(buttons => buttons.map(button => {
       const rect = button.getBoundingClientRect();

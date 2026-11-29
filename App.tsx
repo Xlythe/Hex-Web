@@ -8,7 +8,7 @@ import { HexWheel } from './components/HexWheel';
 import {
   Player, GamePhase, ThemeMode, Coordinate, CompletedGameEntry, PlayerProfile,
   WinReason, PlayerControlType, AiDifficulty, AllowedIncrementSecondsType,
-  IgUserRegistrationError, TimerSettings, TimerMode,
+  IgUserRegistrationError, TimerMode,
   UndoRequestState, OpponentUndoRequestDetails, RematchOfferState, OpponentRematchOfferDetails
 } from './types';
 
@@ -35,6 +35,7 @@ import restartIcon from './icons/native/restart.png';
 import undoIcon from './icons/native/undo.png';
 import { ForfeitIcon } from './icons/ForfeitIcon';
 import { ClaimLossIcon } from './icons/ClaimLossIcon';
+import { ChevronDownIcon } from './icons/ChevronDownIcon';
 import { ExpandIcon } from './icons/ExpandIcon';
 import { MinimizeIcon } from './icons/MinimizeIcon';
 import { HelpIcon } from './icons/HelpIcon';
@@ -144,83 +145,6 @@ const StatusDisplay: React.FC<StatusDisplayProps> = ({
   return <div className="text-sm text-theme-text-subtle mb-2 text-center space-y-1 min-h-[24px]">{content}</div>;
 };
 
-
-// Helper Component: TimerDisplay
-// Displays game timers (per turn or per game).
-// ================================================================================================
-interface TimerDisplayProps {
-  currentDisplayState: DisplayState;
-  gameController: GameController | null;
-  gameOptions: ReturnType<typeof useGameSession>['gameOptions'];
-  getProfileForBoardSide: (player: Player) => PlayerProfile;
-  getCurrentTurnParticipantProfile: () => PlayerProfile;
-  isInWaitingRoom: boolean;
-  isAiCurrentlyPlaying: boolean;
-}
-
-const TimerDisplay: React.FC<TimerDisplayProps> = ({
-  currentDisplayState, gameController, gameOptions, getProfileForBoardSide,
-  getCurrentTurnParticipantProfile, isInWaitingRoom, isAiCurrentlyPlaying,
-}) => {
-  if (!gameController) return <div className="mt-1 mb-2 h-8"></div>; // Placeholder for consistent layout
-
-  const timerSettingsToUse: TimerSettings = currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimerSettings
-    ? currentDisplayState.gameBeingReplayedTimerSettings
-    : gameController.options.timerSettings;
-
-  const shouldHideTimer = timerSettingsToUse.mode === 'off' ||
-    (currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.isReplayActive) ||
-    isInWaitingRoom ||
-    (currentDisplayState.isAiOpponent && isAiCurrentlyPlaying);
-
-  if (shouldHideTimer) {
-    return <div className="mt-1 mb-2 h-8"></div>; // Placeholder for consistent layout
-  }
-
-  const p1SideProf = getProfileForBoardSide(Player.ONE);
-  const p2SideProf = getProfileForBoardSide(Player.TWO);
-  const currentTurnProf = getCurrentTurnParticipantProfile();
-  let displayContent: React.ReactNode = null;
-
-  if (timerSettingsToUse.mode === 'perTurn' && currentDisplayState.currentTurnTimeLeft !== null) {
-    displayContent = (
-      <div className="text-lg">
-        Turn Time (<span className="clock-player" style={{borderColor: currentTurnProf.color}}>{currentTurnProf.name}</span>):{' '}
-        <span className={`font-mono font-semibold`}>
-          {formatTime(currentDisplayState.currentTurnTimeLeft)}
-        </span>
-      </div>
-    );
-  } else if (timerSettingsToUse.mode === 'perGame' && currentDisplayState.playerGameTimeLeft) {
-    const p1Time = currentDisplayState.playerGameTimeLeft[Player.ONE];
-    const p2Time = currentDisplayState.playerGameTimeLeft[Player.TWO];
-    const incrementSeconds = timerSettingsToUse.incrementSeconds ?? 0;
-    const isOnlineOrHumanVsHuman = gameOptions.player2ControlType === PlayerControlType.ONLINE || gameOptions.player2ControlType === PlayerControlType.HUMAN;
-    const incrementText = incrementSeconds > 0 && isOnlineOrHumanVsHuman ? ` +${incrementSeconds}s/move` : '';
-
-    displayContent = (
-      <div className="flex flex-col items-center justify-center text-lg">
-        <div className="flex justify-center space-x-4">
-          <div>
-            <span style={{borderColor: p1SideProf.color}} className="clock-player">{p1SideProf.name}: </span>
-            <span className="font-mono">{formatTime(p1Time)}</span>
-          </div>
-          <div>
-            <span style={{borderColor: p2SideProf.color}} className="clock-player">{p2SideProf.name}: </span>
-            <span className="font-mono">{formatTime(p2Time)}</span>
-          </div>
-        </div>
-        {incrementText && <span className="text-xs font-mono">{incrementText}</span>}
-      </div>
-    );
-  }
-
-  return displayContent ? (
-    <div className="game-clock" role="timer" aria-label="Game clock">
-      {displayContent}
-    </div>
-  ) : <div className="mt-1 mb-2 h-8"></div>; // Placeholder for consistent layout
-};
 
 // Helper Component: GameControlButtons
 // Renders Undo, Reset, Forfeit, Claim Loss buttons based on game state.
@@ -756,6 +680,10 @@ const AppContent: React.FC = () => {
   const sideProfile = (side: Player) => ({ ...getProfileForBoardSide(side), color: getProfileForBoardSide(displaySide(side)).color });
   const turnProfile = () => ({ ...getCurrentTurnParticipantProfile(), color: sideProfile(currentDisplayState.currentPlayerId).color });
   const currentTurnActualColor = turnProfile().color;
+  const { timerSettings } = gameController.options;
+  const activeTime = timerSettings.mode === 'perTurn'
+    ? currentDisplayState.currentTurnTimeLeft
+    : timerSettings.mode === 'perGame' ? currentDisplayState.playerGameTimeLeft?.[currentDisplayState.currentPlayerId] : null;
   const isAiCurrentlyPlaying = currentDisplayState.isAiOpponent && !!gameController?.isAiTurn();
 
   const needsLoginPromptForOnlinePlay = gameOptions.player2ControlType === PlayerControlType.ONLINE && !loggedInUser;
@@ -831,7 +759,11 @@ const AppContent: React.FC = () => {
       >
         <div className="game-header flex items-center mb-1">
           {!isFullScreen && !currentDisplayState.isReplayActive && <>
-            {!showMainGameControls && <button className="native-menu" onClick={() => setScreen('menu')}>Menu</button>}
+            {!showMainGameControls && (
+              <button className="back-to-menu" aria-label="Back to main menu" title="Back to main menu" onClick={() => setScreen('menu')}>
+                <ChevronDownIcon className="w-6 h-6 rotate-90" />
+              </button>
+            )}
             <h1 className="text-4xl sm:text-5xl font-bold text-theme-text-primary dark:text-theme-icon-dark">Hex</h1>
           </>}
           <div className="game-tools">
@@ -873,10 +805,7 @@ const AppContent: React.FC = () => {
         </div>
 
         {showGameArea && (
-          <>
-            <TimerDisplay currentDisplayState={currentDisplayState} gameController={gameController} gameOptions={gameOptions} getProfileForBoardSide={sideProfile} getCurrentTurnParticipantProfile={turnProfile} isInWaitingRoom={isInWaitingRoom} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
-            <StatusDisplay currentDisplayState={currentDisplayState} gameController={gameController} getProfileForBoardSide={sideProfile} getCurrentTurnParticipantProfile={turnProfile} isInWaitingRoom={isInWaitingRoom} onlineGameStatusMessage={onlineGameStatusMessage} rematchOfferState={rematchOfferState} undoRequestState={undoRequestState} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
-          </>
+          <StatusDisplay currentDisplayState={currentDisplayState} gameController={gameController} getProfileForBoardSide={sideProfile} getCurrentTurnParticipantProfile={turnProfile} isInWaitingRoom={isInWaitingRoom} onlineGameStatusMessage={onlineGameStatusMessage} rematchOfferState={rematchOfferState} undoRequestState={undoRequestState} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
         )}
 
         {needsLoginPromptForOnlinePlay ? (
@@ -891,9 +820,9 @@ const AppContent: React.FC = () => {
         ) : isInWaitingRoom && onlineGameSessionId ? (
           <WaitingRoomScreen />
         ) : (
-          <div className="hex-board-stage">
+          <div className="hex-board-stage" style={{'--turn-color': currentTurnActualColor} as React.CSSProperties}>
             {!currentDisplayState.isReplayActive && currentDisplayState.gamePhase === GamePhase.PLAYING && (
-              <div className="hex-turn-banner" style={{ backgroundColor: currentTurnActualColor }} aria-live="polite">
+              <div className="hex-turn-banner" aria-live="polite">
                 <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
                 <strong>{isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
               </div>
@@ -918,6 +847,12 @@ const AppContent: React.FC = () => {
             currentPlayerActualColor={currentTurnActualColor}
             isFullScreen={isFullScreen}
           />
+          {showMainGameControls && activeTime != null && (
+            <div className="board-clock" role="timer" aria-label={`Time left for ${getCurrentTurnParticipantProfile().name}`}>
+              <span>Time left</span>
+              <strong>{formatTime(activeTime)}</strong>
+            </div>
+          )}
           <GameControlButtons showMainControls={showMainGameControls && !isFullScreen} isOnlineGameActive={isOnlineGameActive} canUndoLocally={gameController.canUndo()} canResetGame={gameController.canReset()} canRequestOnlineUndo={canRequestOnlineUndo} isOnlineActionLoading={isOnlineActionLoading} onExit={() => setScreen('menu')} onLocalUndo={localUndoMove} onRequestNewGameOrReset={handleRequestNewGameOrReset} onRequestOnlineUndo={requestOnlineUndo} onForfeitGame={handleForfeitGame} canClaimOpponentLoss={!!canClaimOpponentLoss} onClaimOpponentLoss={handleClaimOpponentLoss}>
             <button className="game-music" onClick={toggleMusicPreference} aria-pressed={isMusicEnabled}
               aria-label={isMusicEnabled ? "Mute background music" : "Unmute background music"}>
