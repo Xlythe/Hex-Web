@@ -52,3 +52,38 @@ test('dropping an Android replay on the home screen plays the first stone', asyn
   await expect(page.getByRole('button', {name: /Cell .* Player 1 Piece/}).first()).toBeVisible();
   await expect(page.getByRole('button', {name: 'Open Chat'})).toHaveCount(0);
 });
+
+test('swap changes each player’s edges and preserves the opening stone on screen', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('hexGameLastBoardSize', '3');
+    localStorage.setItem('hexPlayer2ControlType', 'human');
+    localStorage.setItem('hexGameSwapRuleEnabled', 'false');
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Play', exact: true}).click();
+  const tile = (cell: string, owner: string) =>
+    page.getByRole('button', {name: 'Cell ' + cell + ' ' + owner});
+  const banner = page.locator('.hex-turn-banner');
+  const starter = await banner.locator('span').innerText();
+  const firstColor = await banner.evaluate(el => getComputedStyle(el).backgroundColor);
+  await tile('R1C2', 'Empty').click();
+  const secondColor = await banner.evaluate(el => getComputedStyle(el).backgroundColor);
+  const responder = await banner.locator('span').innerText();
+  await tile('R1C2', 'Player 1 Piece').click();
+  await expect(banner).toContainText(starter);
+  await expect(banner).toHaveCSS('background-color', secondColor);
+  await expect(tile('R1C2', 'Player 1 Piece')).toHaveCSS('background-color', firstColor);
+  for (const cell of ['R1C1', 'R2C2', 'R2C1', 'R3C3', 'R3C1']) {
+    await tile(cell, 'Empty').click();
+    if (cell === 'R1C1') {
+      await expect(banner).toContainText(responder);
+      await expect(banner).toHaveCSS('background-color', firstColor);
+      await expect(tile(cell, 'Player 2 Piece')).toHaveCSS('background-color', secondColor);
+    }
+  }
+  await expect(page.getByText(starter + ' Wins!', {exact: false})).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Export replay'}).click();
+  const replay = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
+  expect(replay.moveList.moveList[1].swap).toBe(true);
+});

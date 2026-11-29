@@ -34,6 +34,7 @@ test('two real clients can join, start, move, and chat', async ({ browser }) => 
 
   await host.getByRole('button', { name: 'Create Game' }).click();
   await host.getByTestId('is-hidden-checkbox').check();
+  await host.getByRole('checkbox', {name: 'Rated game'}).uncheck();
   await host.getByTestId('submit-create-game-button').click();
   await expect(host.getByRole('button', { name: 'Open Chat' })).toBeVisible({ timeout: 20_000 });
   const blue = host.getByRole('radio', {name: /^Select color blue/});
@@ -60,7 +61,12 @@ test('two real clients can join, start, move, and chat', async ({ browser }) => 
   await host.getByRole('button', { name: 'Cell R1C1 Empty' }).click();
   await expect(guest.getByRole('button', { name: /Cell R1C1 Player 1/ })).toBeVisible({ timeout: 5_000 });
   expect(Date.now() - moveStarted).toBeLessThan(5_000);
-  await guest.getByRole('button', {name: 'Cell R1C2 Empty'}).click();
+  await guest.getByRole('button', {name: 'Cell R1C1 Player 1 Piece'}).click();
+  for (const page of [host, guest]) {
+    await expect(page.locator('.hex-turn-name')).toHaveText(hostName);
+    await expect(page.locator('.hex-turn-banner')).toHaveCSS('background-color', 'rgb(147, 181, 61)');
+  }
+  await host.getByRole('button', {name: 'Cell R1C2 Empty'}).click();
   for (const page of [host, guest]) {
     await expect(page.getByRole('button', {name: 'Cell R1C2 Player 2 Piece'})).toHaveCSS('background-color', 'rgb(147, 181, 61)', {timeout: 5000});
   }
@@ -86,6 +92,7 @@ test('Android joins a browser room and exchanges moves and chat', async ({ page 
   const name = 'Web' + Date.now().toString(36);
   await setup(page, name);
   await page.getByRole('button', { name: 'Create Game' }).click();
+  await page.getByRole('checkbox', {name: 'Rated game'}).uncheck();
   await page.getByTestId('submit-create-game-button').click();
   await expect(page.getByRole('button', { name: 'Open Chat' })).toBeVisible();
   const hostColor = page.getByRole('radio', {name: /^Select color yellow/});

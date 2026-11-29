@@ -100,7 +100,7 @@ test('local game page', async ({ page }, testInfo) => {
 
 test('Android inspired wheel opens its menu destinations', async ({ page }) => {
   await page.locator('.hex-wheel-help').click();
-  await expect(page.getByRole('heading', { name: 'Game Rules & Help' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Game Rules' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: /close/i }).first().click();
   await page.locator('.hex-wheel-settings').click();
   await expect(page.getByRole('heading', { name: 'Game Settings' })).toBeVisible();
@@ -122,7 +122,7 @@ test('wheel follows a swipe and its labels rotate with it', async ({ page }) => 
   await expect.poll(() => art.evaluate(element => getComputedStyle(element).transform)).not.toBe(before);
   await expect(page.locator('.hex-wheel-replay')).toHaveAttribute('transform', 'rotate(180)');
   await page.locator('.hex-wheel-help').click();
-  await expect(page.getByRole('heading', { name: 'Game Rules & Help' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Game Rules' })).toBeVisible();
 });
 
 test('wheel tolerates finger jitter and shows feedback on the pressed sector', async ({ page }) => {
@@ -137,7 +137,7 @@ test('wheel tolerates finger jitter and shows feedback on the pressed sector', a
   await expect(page.locator('.hex-wheel-art')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
   await screenshot(page, 'pressed-wheel');
   await page.mouse.up();
-  await expect(page.getByRole('heading', { name: 'Game Rules & Help' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Game Rules' })).toBeVisible();
 });
 
 test('touchscreen wheel opens a section after a small finger movement', async ({ page, context, isMobile }) => {
@@ -150,7 +150,7 @@ test('touchscreen wheel opens a section after a small finger movement', async ({
   await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
   await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 4, y: y + 2 }] });
   await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(page.getByRole('heading', { name: 'Game Rules & Help' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Game Rules' })).toBeVisible();
 });
 
 test('wheel crossing the hub has no half-turn or accidental click', async ({ page }) => {
@@ -217,7 +217,7 @@ test('fullscreen stays in the top right corner in both modes', async ({ page }) 
 
 test('help page', async ({ page }) => {
   await page.getByRole('button', { name: 'Open Help' }).click();
-  await expect(page.getByRole('heading', { name: 'Game Rules & Help' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Game Rules' })).toBeVisible();
   await screenshot(page, 'help');
   await scrollDialogToBottom(page);
   await screenshot(page, 'help-bottom');
@@ -295,6 +295,13 @@ test('online game and chat pages', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Open Chat' })).toHaveCount(1);
   await page.getByRole('button', {name: 'Ready Up'}).click({timeout: 30000});
   await expect(page.getByRole('button', {name: 'Cell R1C1 Empty'})).toBeVisible({timeout: 30000});
+  const tools = page.locator('.game-tools');
+  const centers = await tools.locator('button:visible').evaluateAll(buttons =>
+    buttons.map(button => { const box = button.getBoundingClientRect(); return box.y + box.height / 2; }));
+  expect(centers.length).toBeGreaterThanOrEqual(5);
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
+  await expect(page.locator('.hex-turn-banner')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.game-footer')).toHaveCount(0);
   await screenshot(page, 'online-game');
 
   await page.getByRole('button', { name: 'Open Chat' }).click();
@@ -321,6 +328,10 @@ test('online game and chat pages', async ({ page }) => {
   await screenshot(page, 'game-chat');
   if (page.viewportSize()!.width === 1280) {
     await page.setViewportSize({width: 820, height: 1000});
+    const banner = (await page.locator('.hex-turn-banner').boundingBox())!;
+    const board = (await page.locator('.hex-board').boundingBox())!;
+    expect(banner.y).toBeGreaterThan(board.y);
+    expect(banner.y + banner.height).toBeLessThan(board.y + board.height);
     await checkPanel(true);
     await screenshot(page, 'game-chat-tablet');
     await page.setViewportSize({width: 412, height: 915});
@@ -342,7 +353,7 @@ test('main menu opens and closes the board', async ({ page }) => {
 test('all six home menu sectors open their destinations', async ({page}) => {
   for (const [sector, destination] of [
     ['settings', 'Game Settings'], ['online', 'Login'], ['replay', 'Import replay'],
-    ['help', 'Game Rules & Help'], ['account', 'Player records'], ['play', 'Cell R1C1 Empty'],
+    ['help', 'Game Rules'], ['account', 'Player records'], ['play', 'Cell R1C1 Empty'],
   ]) {
     await page.goto('/');
     await page.locator('.hex-wheel-' + sector).click();
@@ -355,4 +366,37 @@ test('all six home menu sectors open their destinations', async ({page}) => {
     }
     if (sector === 'play') await expect(page.getByRole('button', {name:'Open Chat'})).toHaveCount(0);
   }
+});
+
+test('home menu wheel hover and records dismissal', async ({page, isMobile}) => {
+  const account = page.locator('.hex-wheel-account');
+  if (!isMobile) {
+    await account.hover();
+    await expect(account.locator('.wheel-wedge')).toHaveCSS('fill', 'rgb(200, 214, 223)');
+  }
+  await account.click();
+  const close = page.getByRole('button', {name: 'Close player records'});
+  const bounds = (await close.boundingBox())!;
+  expect(Math.min(bounds.height, bounds.width)).toBeGreaterThanOrEqual(44);
+  await page.getByRole('heading', {name: 'Player records'}).click();
+  await expect(close).toBeVisible();
+  await page.mouse.click(1, 1);
+  await expect(close).toHaveCount(0);
+  await account.click();
+  await close.click();
+  await expect(close).toHaveCount(0);
+});
+
+test('tile hover previews a move and paused music has a visible state', async ({page, isMobile}) => {
+  const tile = page.getByRole('button', {name: 'Cell R1C1 Empty'});
+  if (!isMobile) {
+    const idle = await tile.evaluate(el => getComputedStyle(el).backgroundColor);
+    await tile.hover();
+    await expect(tile).not.toHaveCSS('background-color', idle);
+  }
+  const music = page.locator('.game-music');
+  if (await music.getAttribute('aria-pressed') === 'false') await music.click();
+  await music.click();
+  await expect(music).toHaveText('Music off');
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
 });

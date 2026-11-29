@@ -2,7 +2,6 @@ import { PlayerRecords } from './components/PlayerRecords';
 import { MAX_REPLAY_BYTES, readReplay, writeReplay } from './replayFile';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { colorInk } from './Constants';
 import { HexWheel } from './components/HexWheel';
 
 // Core Types
@@ -49,7 +48,7 @@ import {
   COLOR_PALETTE, MIN_BOARD_SIZE, MAX_BOARD_SIZE,
   MIN_TIMER_DURATION_PER_TURN, MAX_TIMER_DURATION_PER_TURN,
   MIN_TIMER_DURATION_PER_GAME, MAX_TIMER_DURATION_PER_GAME,
-  AI_NAME, ONLINE_OPPONENT_NAME,
+  AI_NAME,
   ALLOWED_ONLINE_GAME_DURATIONS_SECONDS, ALLOWED_INCREMENT_SECONDS,
   DEFAULT_ONLINE_GAME_DURATION_SECONDS, DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS,
   ALLOWED_ONLINE_SIZES, DEFAULT_ONLINE_BOARD_SIZE,
@@ -136,10 +135,8 @@ const StatusDisplay: React.FC<StatusDisplayProps> = ({
   } else if (currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.finalWinnerPlayerColor && currentDisplayState.winReason === WinReason.FORFEIT) {
     // This case occurs if the local player forfeits an online game before it properly starts or has an opponent.
     content = <p className="text-xs italic h-6 font-semibold text-red-500 dark:text-red-400">You forfeited the game.</p>;
-  } else if (currentDisplayState.swappedCellCoordinate && currentDisplayState.isPlayerRolesSwapped && currentDisplayState.gamePhase === GamePhase.PLAYING) {
-    content = <p className="text-xs italic h-6 font-semibold text-yellow-500 dark:text-theme-link-dark">Player roles have been swapped!</p>;
-  } else if (currentDisplayState.isPlayerRolesSwapped && currentDisplayState.gamePhase === GamePhase.PLAYING && currentDisplayState.turnCount >= 1 && !currentDisplayState.swappedCellCoordinate) {
-    content = <p className="text-xs italic h-6 font-semibold text-theme-text-subtle">Player roles are swapped. {getCurrentTurnParticipantProfile().name} can place 2nd piece OR take black's first move.</p>;
+  } else if (currentDisplayState.swappedCellCoordinate && currentDisplayState.gamePhase === GamePhase.PLAYING) {
+    content = <p className="h-6 font-semibold text-white">Sides swapped. {getCurrentTurnParticipantProfile().name} moves next.</p>;
   } else if (isAiCurrentlyPlaying) {
     content = <p className="text-xs italic h-6 font-semibold text-yellow-500 dark:text-theme-link-dark">{AI_NAME} is thinking...</p>;
   }
@@ -288,69 +285,17 @@ const GameControlButtons: React.FC<GameControlButtonsProps> = ({
   );
 };
 
-// Helper Component: GameFooter
-// Displays game configuration details (board size, opponent, timer, swap rule).
-// ================================================================================================
-interface GameFooterProps {
-  currentDisplayState: DisplayState;
-  gameOptions: ReturnType<typeof useGameSession>['gameOptions'];
-  loggedInUser: ReturnType<typeof useAuth>['loggedInUser'];
-  onlineGameSessionId: string | null;
-  isInWaitingRoom: boolean;
-}
-const GameFooter: React.FC<GameFooterProps> = ({ currentDisplayState, gameOptions, loggedInUser, onlineGameSessionId, isInWaitingRoom }) => {
-  let footerText: React.ReactNode;
-
-  if (currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimestamp) {
-    footerText = <>Replaying Game from: {new Date(currentDisplayState.gameBeingReplayedTimestamp).toLocaleDateString()} ({currentDisplayState.currentReplayStep + 1} / {currentDisplayState.totalReplaySteps} moves)</>;
-  } else if (currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.gameBeingReplayedTimestamp) {
-    footerText = <>Finished Replay of game from: {new Date(currentDisplayState.gameBeingReplayedTimestamp).toLocaleDateString()}. Board: {currentDisplayState.gameBeingReplayedBoardSize}x{currentDisplayState.gameBeingReplayedBoardSize}.</>;
-  } else if (isInWaitingRoom) {
-    return null;
-  } else {
-    const p2ControlType = gameOptions.player2ControlType;
-    let p2Details: string;
-    if (p2ControlType === PlayerControlType.AI) {
-      p2Details = `${AI_NAME} (${gameOptions.aiDifficulty})`;
-    } else if (p2ControlType === PlayerControlType.ONLINE) {
-      p2Details = loggedInUser
-        ? (onlineGameSessionId ? `${gameOptions.player2Profile.name || ONLINE_OPPONENT_NAME} (Online)` : `${ONLINE_OPPONENT_NAME} (Not in game)`)
-        : `${ONLINE_OPPONENT_NAME} (Login Required)`;
-    } else {
-      p2Details = gameOptions.player2Profile.name;
-    }
-
-    const { mode: timerMode, durationPerGame, durationPerTurn, incrementSeconds } = gameOptions.timerSettings;
-    let timerDetails: string;
-    if (timerMode === 'off') {
-      timerDetails = 'Off';
-    } else if (timerMode === 'perTurn') {
-      timerDetails = `${durationPerTurn}s/turn`;
-    } else { // perGame
-      const minutes = Math.floor(durationPerGame / 60);
-      const seconds = durationPerGame % 60;
-      const gameTimeFormatted = `${minutes}m${seconds > 0 ? ` ${seconds}s` : ''}/game`;
-      const incrementText = (p2ControlType === PlayerControlType.ONLINE || p2ControlType === PlayerControlType.HUMAN) && (incrementSeconds ?? 0) > 0
-        ? ` +${incrementSeconds}s inc`
-        : '';
-      timerDetails = `${gameTimeFormatted}${incrementText}`;
-    }
-    const aiTimerNote = p2ControlType === PlayerControlType.AI && timerMode !== 'off' ? " (Timer for Human Only)" : "";
-
-    footerText = <>Board: {gameOptions.boardSize}x{gameOptions.boardSize}. P2: {p2Details}. Timer: {timerDetails}{aiTimerNote}. Swap: {gameOptions.swapRuleEnabled ? 'On' : 'Off'}.</>;
-  }
-
-  const loggedInStatus = loggedInUser && !currentDisplayState.isReplayActive && !isInWaitingRoom
-    ? <span className="block mt-1">Logged in as: {loggedInUser.name}{gameOptions.player2ControlType === PlayerControlType.ONLINE && !onlineGameSessionId ? ' - (Online Mode)' : ''}</span>
-    : null;
-
+function ReplayFooter({ state }: { state: DisplayState }) {
+  if (!state.gameBeingReplayedTimestamp) return null;
+  const date = new Date(state.gameBeingReplayedTimestamp).toLocaleDateString();
   return (
-    <footer className="game-footer text-center text-xs sm:text-sm text-theme-text-subtle mt-6 sm:mt-8 pb-4 px-2">
-      {footerText}
-      {loggedInStatus}
+    <footer className="game-footer text-center text-sm mt-6 pb-4">
+      {state.isReplayActive
+        ? `Replaying game from ${date} (${state.currentReplayStep + 1} / ${state.totalReplaySteps} moves)`
+        : `Finished replay of game from ${date}.`}
     </footer>
   );
-};
+}
 
 
 // Main Application Content Component
@@ -452,7 +397,6 @@ const AppContent: React.FC = () => {
   const [settingsDurationPerTurn, setSettingsDurationPerTurn] = useState<string>(String(gameOptions.timerSettings.durationPerTurn));
   const [settingsDurationPerGame, setSettingsDurationPerGame] = useState<string>(String(gameOptions.timerSettings.durationPerGame));
   const [settingsIncrementSeconds, setSettingsIncrementSeconds] = useState<string>(String(gameOptions.timerSettings.incrementSeconds ?? 0));
-  const [settingsSwapRuleEnabled, setSettingsSwapRuleEnabled] = useState<boolean>(gameOptions.swapRuleEnabled);
   const [settingsPlayer1Name, setSettingsPlayer1Name] = useState<string>(gameOptions.player1Profile.name);
   const [settingsPlayer1Color, setSettingsPlayer1Color] = useState<string>(gameOptions.player1Profile.color);
   const [settingsPlayer2Name, setSettingsPlayer2Name] = useState<string>(gameOptions.player2LocalName);
@@ -470,7 +414,6 @@ const AppContent: React.FC = () => {
     setSettingsDurationPerTurn(String(gameOptions.timerSettings.durationPerTurn));
     setSettingsDurationPerGame(String(gameOptions.timerSettings.durationPerGame));
     setSettingsIncrementSeconds(String(gameOptions.timerSettings.incrementSeconds ?? 0));
-    setSettingsSwapRuleEnabled(gameOptions.swapRuleEnabled);
     setSettingsPlayer1Name(gameOptions.player1Profile.name);
     setSettingsPlayer1Color(gameOptions.player1Profile.color);
     setSettingsPlayer2Name(gameOptions.player2LocalName);
@@ -488,7 +431,7 @@ const AppContent: React.FC = () => {
     const error = gameOptions.validateSettings(
       settingsInputSize, settingsTimerMode, settingsDurationPerTurn, settingsDurationPerGame, settingsIncrementSeconds,
       settingsPlayer1Name, settingsPlayer1Color, settingsPlayer2Name, settingsPlayer2Color, settingsPlayer2ControlType,
-      settingsSwapRuleEnabled
+      true
     );
     if (error) { setSettingsError(error); return; }
 
@@ -509,7 +452,7 @@ const AppContent: React.FC = () => {
         durationPerGame: parseInt(settingsDurationPerGame, 10) || MIN_TIMER_DURATION_PER_GAME,
         incrementSeconds: (parseInt(settingsIncrementSeconds, 10) || 0) as AllowedIncrementSecondsType,
       },
-      settingsSwapRuleEnabled,
+      true,
       { name: settingsPlayer1Name.trim(), color: settingsPlayer1Color },
       { name: settingsPlayer2Name.trim(), color: settingsPlayer2Color }, 
       settingsThemeMode,
@@ -523,7 +466,7 @@ const AppContent: React.FC = () => {
   }, [
     gameOptions, onlineGameSessionId, leaveOnlineGame, updateGameOptionsAndSave, closeSettingsModal,
     settingsInputSize, settingsTimerMode, settingsDurationPerTurn, settingsDurationPerGame,
-    settingsIncrementSeconds, settingsSwapRuleEnabled, settingsPlayer1Name, settingsPlayer1Color,
+    settingsIncrementSeconds, settingsPlayer1Name, settingsPlayer1Color,
     settingsPlayer2Name, settingsPlayer2Color, settingsThemeMode, settingsPlayer2ControlType, 
     settingsAiDifficulty, settingsChatNotificationsEnabled
   ]);
@@ -797,9 +740,22 @@ const AppContent: React.FC = () => {
     );
   }
 
+  // The shared replay and server format reflect the opening stone on SWAP.
+  // One turn without an extra stone identifies a swapped board, including after undo or replay seek.
+  const board = currentDisplayState.boardMatrix;
+  const swapped = currentDisplayState.turnCount > 1 &&
+    board.reduce((count, row) => count + row.filter(cell => cell !== null).length, 0) === currentDisplayState.turnCount - 1;
+  const displaySide = (side: Player) => swapped ? (side === Player.ONE ? Player.TWO : Player.ONE) : side;
+  const displayPoint = (point: { r: number; c: number }) => swapped ? { r: point.c, c: point.r } : point;
+  const visibleBoard = swapped ? board.map((row, r) => row.map((_, c) => {
+    const side = board[c][r];
+    return side === null ? null : displaySide(side);
+  })) : board;
   const activePlayer1BoardSideColor = getProfileForBoardSide(Player.ONE).color;
   const activePlayer2BoardSideColor = getProfileForBoardSide(Player.TWO).color;
-  const currentTurnActualColor = getCurrentTurnParticipantProfile().color;
+  const sideProfile = (side: Player) => ({ ...getProfileForBoardSide(side), color: getProfileForBoardSide(displaySide(side)).color });
+  const turnProfile = () => ({ ...getCurrentTurnParticipantProfile(), color: sideProfile(currentDisplayState.currentPlayerId).color });
+  const currentTurnActualColor = turnProfile().color;
   const isAiCurrentlyPlaying = currentDisplayState.isAiOpponent && !!gameController?.isAiTurn();
 
   const needsLoginPromptForOnlinePlay = gameOptions.player2ControlType === PlayerControlType.ONLINE && !loggedInUser;
@@ -873,18 +829,13 @@ const AppContent: React.FC = () => {
           : 'relative bg-theme-card-bg-light dark:bg-theme-card-bg-dark shadow-2xl rounded-xl p-4 sm:p-6 md:p-8 w-full max-w-2xl'
           } transition-all duration-300`}
       >
-        {showGameArea && !isInWaitingRoom && (
-          <button className="game-fullscreen" onClick={handleToggleFullScreen}
-            aria-label={isFullScreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-            title={isFullScreen ? 'Exit fullscreen' : 'Enter fullscreen'}>
-            {isFullScreen ? <MinimizeIcon className="w-5 h-5" /> : <ExpandIcon className="w-5 h-5" />}
-          </button>
-        )}
-        {!isFullScreen && !currentDisplayState.isReplayActive && (
-          <div className={`game-header flex justify-between items-start mb-1 ${showGameArea && !isInWaitingRoom ? 'pr-11' : ''}`}>
+        <div className="game-header flex items-center mb-1">
+          {!isFullScreen && !currentDisplayState.isReplayActive && <>
             {!showMainGameControls && <button className="native-menu" onClick={() => setScreen('menu')}>Menu</button>}
             <h1 className="text-4xl sm:text-5xl font-bold text-theme-text-primary dark:text-theme-icon-dark">Hex</h1>
-            <div className="flex items-center space-x-2 relative">
+          </>}
+          <div className="game-tools">
+            {!isFullScreen && !currentDisplayState.isReplayActive && <>
               <button onClick={() => setIsHelpModalOpen(true)} className="p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open Help"><HelpIcon className="w-6 h-6" /></button>
               <button onClick={openSettingsModal} className="p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open Settings"><SettingsIcon className="w-6 h-6" /></button>
               {loggedInUser && (
@@ -898,14 +849,33 @@ const AppContent: React.FC = () => {
                   )}
                 </div>
               )}
-            </div>
+            </>}
+            {showChat && (
+              <ChatWindow
+                messages={chatMessages}
+                onSendMessage={sendChatMessage}
+                localUserUid={loggedInUser?.uid || null}
+                isMaximized={isChatMaximized}
+                onToggleMaximized={() => setIsChatMaximized(prev => !prev)}
+                isLoading={isOnlineActionLoading}
+                soundEffectsEnabled={isSoundEffectsEnabled}
+                playMessageChimeSound={playMessageChimeSound}
+              />
+            )}
+            {showGameArea && !isInWaitingRoom && (
+              <button className="game-fullscreen" onClick={handleToggleFullScreen}
+                aria-label={isFullScreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                title={isFullScreen ? 'Exit fullscreen' : 'Enter fullscreen'}>
+                {isFullScreen ? <MinimizeIcon className="w-5 h-5" /> : <ExpandIcon className="w-5 h-5" />}
+              </button>
+            )}
           </div>
-        )}
+        </div>
 
         {showGameArea && (
           <>
-            <TimerDisplay currentDisplayState={currentDisplayState} gameController={gameController} gameOptions={gameOptions} getProfileForBoardSide={getProfileForBoardSide} getCurrentTurnParticipantProfile={getCurrentTurnParticipantProfile} isInWaitingRoom={isInWaitingRoom} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
-            <StatusDisplay currentDisplayState={currentDisplayState} gameController={gameController} getProfileForBoardSide={getProfileForBoardSide} getCurrentTurnParticipantProfile={getCurrentTurnParticipantProfile} isInWaitingRoom={isInWaitingRoom} onlineGameStatusMessage={onlineGameStatusMessage} rematchOfferState={rematchOfferState} undoRequestState={undoRequestState} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
+            <TimerDisplay currentDisplayState={currentDisplayState} gameController={gameController} gameOptions={gameOptions} getProfileForBoardSide={sideProfile} getCurrentTurnParticipantProfile={turnProfile} isInWaitingRoom={isInWaitingRoom} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
+            <StatusDisplay currentDisplayState={currentDisplayState} gameController={gameController} getProfileForBoardSide={sideProfile} getCurrentTurnParticipantProfile={turnProfile} isInWaitingRoom={isInWaitingRoom} onlineGameStatusMessage={onlineGameStatusMessage} rematchOfferState={rematchOfferState} undoRequestState={undoRequestState} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
           </>
         )}
 
@@ -923,23 +893,26 @@ const AppContent: React.FC = () => {
         ) : (
           <div className="hex-board-stage">
             {!currentDisplayState.isReplayActive && currentDisplayState.gamePhase === GamePhase.PLAYING && (
-              <div className="hex-turn-banner" style={{ backgroundColor: currentTurnActualColor, color: colorInk(currentTurnActualColor) }} aria-live="polite">
+              <div className="hex-turn-banner" style={{ backgroundColor: currentTurnActualColor }} aria-live="polite">
                 <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
                 <strong>{isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
               </div>
             )}
           <Board
-            boardMatrix={currentDisplayState.boardMatrix}
-            onCellClick={currentDisplayState.isReplayActive ? () => {} : makeMove}
+            boardMatrix={visibleBoard}
+            onCellClick={(r, c) => {
+              const point = displayPoint({r, c});
+              if (!currentDisplayState.isReplayActive) void makeMove(point.r, point.c);
+            }}
             disabled={boardDisabled}
-            currentPlayer={currentDisplayState.currentPlayerId}
+            currentPlayer={displaySide(currentDisplayState.currentPlayerId)}
             swapRuleEnabled={currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimestamp ? currentDisplayState.gameBeingReplayedSwapRule : gameController.options.swapRuleEnabled}
             turnCount={currentDisplayState.turnCount}
             firstGameMoveDetails={currentDisplayState.firstGameMoveDetails}
-            swappedCellCoordinate={currentDisplayState.swappedCellCoordinate}
+            swappedCellCoordinate={currentDisplayState.swappedCellCoordinate && displayPoint(currentDisplayState.swappedCellCoordinate)}
             isPlayerRolesSwapped={currentDisplayState.isPlayerRolesSwapped}
-            winningPlayer={currentDisplayState.finalWinnerPlayerColor}
-            winningPath={currentDisplayState.winningPath}
+            winningPlayer={currentDisplayState.finalWinnerPlayerColor && displaySide(currentDisplayState.finalWinnerPlayerColor)}
+            winningPath={currentDisplayState.winningPath?.map(displayPoint) ?? null}
             player1Color={activePlayer1BoardSideColor}
             player2Color={activePlayer2BoardSideColor}
             currentPlayerActualColor={currentTurnActualColor}
@@ -948,7 +921,7 @@ const AppContent: React.FC = () => {
           <GameControlButtons showMainControls={showMainGameControls && !isFullScreen} isOnlineGameActive={isOnlineGameActive} canUndoLocally={gameController.canUndo()} canResetGame={gameController.canReset()} canRequestOnlineUndo={canRequestOnlineUndo} isOnlineActionLoading={isOnlineActionLoading} onExit={() => setScreen('menu')} onLocalUndo={localUndoMove} onRequestNewGameOrReset={handleRequestNewGameOrReset} onRequestOnlineUndo={requestOnlineUndo} onForfeitGame={handleForfeitGame} canClaimOpponentLoss={!!canClaimOpponentLoss} onClaimOpponentLoss={handleClaimOpponentLoss}>
             <button className="game-music" onClick={toggleMusicPreference} aria-pressed={isMusicEnabled}
               aria-label={isMusicEnabled ? "Mute background music" : "Unmute background music"}>
-              <MusicNoteIcon className="w-6 h-6" />Music
+              <span className="music-symbol"><MusicNoteIcon className="w-6 h-6" /></span>{isMusicEnabled ? "Music" : "Music off"}
             </button>
           </GameControlButtons>
           </div>
@@ -1006,18 +979,7 @@ const AppContent: React.FC = () => {
           </>
         )}
 
-        {showChat && (
-          <ChatWindow
-            messages={chatMessages}
-            onSendMessage={sendChatMessage}
-            localUserUid={loggedInUser?.uid || null}
-            isMaximized={isChatMaximized}
-            onToggleMaximized={() => setIsChatMaximized(prev => !prev)}
-            isLoading={isOnlineActionLoading}
-            soundEffectsEnabled={isSoundEffectsEnabled}
-            playMessageChimeSound={playMessageChimeSound}
-          />
-        )}
+
       </div> 
 
       {isLobbyScreenVisible && gameOptions.player2ControlType === PlayerControlType.ONLINE && (
@@ -1054,10 +1016,6 @@ const AppContent: React.FC = () => {
                 settingsDurationPerTurn={settingsDurationPerTurn} onDurationPerTurnChange={(e) => { setSettingsDurationPerTurn(e.target.value); setSettingsError(null); }}
                 settingsDurationPerGame={settingsDurationPerGame} onDurationPerGameChange={(e) => { setSettingsDurationPerGame(e.target.value); setSettingsError(null); }}
                 settingsIncrementSeconds={settingsIncrementSeconds} onIncrementSecondsChange={(e) => { setSettingsIncrementSeconds(e.target.value); setSettingsError(null); }}
-                settingsSwapRuleEnabled={settingsSwapRuleEnabled}
-                onSwapRuleChange={(e) => {
-                  if (settingsPlayer2ControlType !== PlayerControlType.ONLINE) setSettingsSwapRuleEnabled(e.target.checked);
-                }}
                 settingsChatNotificationsEnabled={settingsChatNotificationsEnabled}
                 onChatNotificationsEnabledChange={(enabled) => setSettingsChatNotificationsEnabled(enabled)}
                 browserNotificationPermission={notificationPermission}
@@ -1074,7 +1032,6 @@ const AppContent: React.FC = () => {
                 onPlayer2ControlTypeChange={(newControlType: PlayerControlType) => {
                   setSettingsPlayer2ControlType(newControlType);
                   if (newControlType === PlayerControlType.ONLINE) {
-                    setSettingsSwapRuleEnabled(true); 
                     if(!ALLOWED_ONLINE_SIZES.includes(parseInt(settingsInputSize,10) as typeof ALLOWED_ONLINE_SIZES[number])) setSettingsInputSize(String(DEFAULT_ONLINE_BOARD_SIZE));
                     if (settingsTimerMode === 'perTurn') {
                       setSettingsTimerMode('perGame');
@@ -1084,8 +1041,6 @@ const AppContent: React.FC = () => {
                       if (!ALLOWED_ONLINE_GAME_DURATIONS_SECONDS.includes(parseInt(settingsDurationPerGame,10))) setSettingsDurationPerGame(String(DEFAULT_ONLINE_GAME_DURATION_SECONDS));
                       if (!ALLOWED_INCREMENT_SECONDS.includes(parseInt(settingsIncrementSeconds,10) as typeof ALLOWED_INCREMENT_SECONDS[number])) setSettingsIncrementSeconds(String(DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS));
                     }
-                  } else {
-                    setSettingsSwapRuleEnabled(gameOptions.swapRuleEnabled);
                   }
                   setSettingsError(null);
                 }}
@@ -1132,7 +1087,7 @@ const AppContent: React.FC = () => {
       )}
 
       {!isFullScreen && menuScreen === 'board' && (
-        <GameFooter currentDisplayState={currentDisplayState} gameOptions={gameOptions} loggedInUser={loggedInUser} onlineGameSessionId={onlineGameSessionId} isInWaitingRoom={isInWaitingRoom} />
+        <ReplayFooter state={currentDisplayState} />
       )}
     </div>
   );

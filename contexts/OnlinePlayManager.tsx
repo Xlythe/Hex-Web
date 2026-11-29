@@ -567,6 +567,9 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
         setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
         const gameStartOptions = successResponse.gameOptions || waitingRoomData?.gameOptions;
+        const opponent = currentPlayersForEventContext.find(player =>
+          player.uid !== loggedInUser?.uid && (player.place === '1' || player.place === '2'));
+        if (opponent?.name) gameController.onlineOpponent?.setName(opponent.name);
         startGameFromGameSession(gameStartOptions || undefined);
         if (successResponse.gameData?.board && /[12]/.test(successResponse.gameData.board)) {
           gameController.reinitializeFromOnlineState(successResponse.gameData.board, currentPlayersForEventContext,

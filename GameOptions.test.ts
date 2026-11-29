@@ -224,7 +224,7 @@ const loadedOptions = GameOptions.load();
 let loadSaveTestPassed = true;
 if (loadedOptions.boardSize !== 10) { loadSaveTestPassed = false; console.error('LS Test FAIL: boardSize'); }
 if (loadedOptions.timerSettings.mode !== 'perGame' || loadedOptions.timerSettings.durationPerGame !== 600 || loadedOptions.timerSettings.incrementSeconds !== 15) { loadSaveTestPassed = false; console.error('LS Test FAIL: timerSettings'); }
-if (loadedOptions.swapRuleEnabled !== false) { loadSaveTestPassed = false; console.error('LS Test FAIL: swapRuleEnabled'); }
+if (!loadedOptions.swapRuleEnabled) { loadSaveTestPassed = false; console.error('LS Test FAIL: swapRuleEnabled'); }
 if (loadedOptions.player1Profile.name !== "TestP1" || loadedOptions.player1Profile.color !== COLOR_PALETTE[2]) { loadSaveTestPassed = false; console.error('LS Test FAIL: player1Profile'); }
 if (loadedOptions.player2Profile.name !== "TestP2" || loadedOptions.player2Profile.color !== COLOR_PALETTE[3]) { loadSaveTestPassed = false; console.error('LS Test FAIL: player2Profile'); }
 if (loadedOptions.themeMode !== 'dark') { loadSaveTestPassed = false; console.error('LS Test FAIL: themeMode'); }

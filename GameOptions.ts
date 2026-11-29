@@ -193,11 +193,6 @@ export class GameOptions {
     const boardSize = boardSizeStr ? parseInt(boardSizeStr, 10) : DEFAULT_BOARD_SIZE;
     
     const timerSettingsStored = safeStorageGet('hexGameTimerSettings');
-    const swapRuleEnabled = safeStorageJson(
-      'hexGameSwapRuleEnabled',
-      DEFAULT_SWAP_RULE_ENABLED,
-    );
-    
     const themeMode = (safeStorageGet('hexGameThemeMode') as ThemeMode | null) || 'system';
 
     const player2LocalName = safeStorageGet('hexPlayer2LocalName') || DEFAULT_PLAYER_2_PROFILE_BASE.name;
@@ -251,7 +246,7 @@ export class GameOptions {
     const options = new GameOptions(
         (isNaN(boardSize) || boardSize < MIN_BOARD_SIZE || boardSize > MAX_BOARD_SIZE) ? DEFAULT_BOARD_SIZE : boardSize,
         loadedTimerSettings,
-        swapRuleEnabled,
+        true,
         p1Profile,
         p2Profile,
         themeMode,
@@ -273,7 +268,6 @@ export class GameOptions {
   public save(): void {
     safeStorageSet('hexGameLastBoardSize', String(this.boardSize));
     safeStorageSet('hexGameTimerSettings', JSON.stringify(this.timerSettings));
-    safeStorageSet('hexGameSwapRuleEnabled', JSON.stringify(this.swapRuleEnabled));
     safeStorageSet('hexPlayer1Profile', JSON.stringify(this.player1Profile));
     safeStorageSet('hexPlayer2Profile', JSON.stringify(this.player2Profile));
     safeStorageSet('hexGameThemeMode', this.themeMode);

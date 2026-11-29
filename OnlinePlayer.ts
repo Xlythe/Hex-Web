@@ -112,6 +112,10 @@ export class OnlinePlayer {
   }
 
 
+  public setName(name: string): void {
+    this.name = name;
+  }
+
   /**
    * @method getName
    * @description Returns the name of the online player.

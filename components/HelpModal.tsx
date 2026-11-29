@@ -31,11 +31,11 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, player1Color, pl
       onClick={onClose} // Allow closing the modal by clicking on the overlay.
     >
       <div 
-        className="bg-theme-card-bg-light dark:bg-theme-card-bg-dark p-6 rounded-lg shadow-xl max-w-lg w-full text-theme-text-primary dark:text-theme-icon-dark overflow-y-auto max-h-[90vh]"
+        className="game-rules bg-theme-card-bg-light dark:bg-theme-card-bg-dark p-6 rounded-lg shadow-xl max-w-lg w-full text-theme-text-primary dark:text-theme-icon-dark overflow-y-auto max-h-[90vh]"
         onClick={(e) => e.stopPropagation()} // Prevent clicks inside the modal from closing it.
       >
         <div className="flex justify-between items-center mb-6">
-          <h2 id="help-modal-title" className="text-2xl font-bold">Game Rules & Help</h2>
+          <h2 id="help-modal-title" className="text-2xl font-bold">Game Rules</h2>
           <button onClick={onClose} aria-label="Close help" className="p-1 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark transition-colors focus:outline-none focus:ring-0">
             <CloseIcon className="w-6 h-6" />
           </button>
@@ -47,9 +47,9 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, player1Color, pl
             <p className="text-theme-text-subtle">Hex is a two-player connection game. Players take turns placing pieces on a hexagonal grid.</p>
             <ul className="list-disc list-inside ml-4 mt-1 text-theme-text-subtle">
               {/* Player 1's objective, styled with their specific color. */}
-              <li><span className="font-semibold" style={{color: player1Color}}>Player 1</span> aims to create an unbroken chain of their pieces connecting the Left edge to the Right edge of the board.</li>
+              <li><span className="font-semibold" style={{borderColor: player1Color}}>Player 1</span> aims to create an unbroken chain of their pieces connecting the Left edge to the Right edge of the board.</li>
               {/* Player 2's objective, styled with their specific color. */}
-              <li><span className="font-semibold" style={{color: player2Color}}>Player 2</span> aims to create an unbroken chain of their pieces connecting the Top edge to the Bottom edge of the board.</li>
+              <li><span className="font-semibold" style={{borderColor: player2Color}}>Player 2</span> aims to create an unbroken chain of their pieces connecting the Top edge to the Bottom edge of the board.</li>
             </ul>
             <p className="mt-1 text-theme-text-subtle">The first player to complete their chain wins. Corner cells touch both adjacent edges. A full board always has a winner.</p>
           </section>
@@ -57,19 +57,18 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, player1Color, pl
           {/* Swap Rule Section */}
           <section>
             <h3 className="text-lg font-semibold mb-1 text-theme-text-primary dark:text-theme-icon-dark">Swap Rule</h3>
-            <p className="text-theme-text-subtle">To balance the game, the Swap Rule is typically used:</p>
+            <p className="text-theme-text-subtle">The second player can take over the opening side:</p>
             <ul className="list-disc list-inside ml-4 mt-1 text-theme-text-subtle">
               <li>Player 1 places their first piece on any empty cell.</li>
               <li>Player 2 then has a choice for their first turn:
                 <ul className="list-circle list-inside ml-4 mt-1">
                     <li>Place their own piece on any other empty cell. The game continues normally.</li>
-                    <li>Select the opening stone to swap. It becomes Player 2’s color and
-                      moves to its reflected cell across the board diagonal. For example, B1
-                      becomes A2. A stone on the diagonal stays in place. Player 1 moves next.</li>
+                    <li>Select the opening stone to swap sides. It stays in place. Player 2 now
+                      connects left to right with the opening color. Player 1 moves next,
+                      using the other color to connect top to bottom.</li>
                 </ul>
               </li>
             </ul>
-            <p className="mt-1 text-theme-text-subtle">This rule can be toggled in the Settings.</p>
           </section>
           <hr className="border-theme-divider-light dark:border-theme-divider-dark"/>
           {/* Timer Section */}

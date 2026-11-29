@@ -82,6 +82,7 @@
 }
 
 .hex-turn-banner {
+  text-shadow: 0 1px 2px #171717, 0 0 3px #171717;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -101,12 +102,12 @@
 
 .hex-board-stage { position: relative; }
 
-@media (min-width: 851px) {
+@media (min-width: 700px) {
   .hex-board-stage .hex-turn-banner { position: absolute; z-index: 0; left: 0; right: 0; top: 29%; height: 35%; }
   .hex-board-stage .hex-board { position: relative; z-index: 1; width: 81%; margin-left: auto; margin-right: 0; }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 699px) {
   .hex-board-stage .hex-turn-banner { margin: .35rem 0 .8rem; }
 }
 
@@ -117,7 +118,7 @@
 }
 
 .hex-board .hex-cell--empty {
-  background-color: #fff !important;
+  background-color: #fff;
 }
 
 .hex-board > button {
@@ -322,3 +323,25 @@
 @media (orientation: portrait) {
   .hex-app-shell.menu-only { justify-content: center !important; }
 }
+
+.game-tools { margin-inline-start: auto; display: flex; align-items: center; gap: 2px; }
+.game-tools > button[aria-label], .game-tools button[aria-label="Open user profile menu"] { display: grid; place-items: center; width: 44px; height: 44px; }
+.game-tools .game-fullscreen, .game-tools .chat-launcher { position: relative; inset: auto; }
+.show-board .game-header { min-height: 44px; padding-right: min(44vw, 230px); }
+.show-board .game-tools { position: absolute; top: max(4px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right)); z-index: 5; }
+.show-board .hex-game-card:not(:fullscreen) { padding-top: .25rem; }
+
+.hex-board .hex-cell-empty-hoverable:enabled:is(:hover, :focus-visible) { background-color: var(--empty-cell-hover-bg); }
+@media (hover: hover) {
+  .hex-wheel:not([data-dragging]) .wheel-sector:not([aria-disabled=true]):hover:not(:active) .wheel-wedge { fill: #c8d6df; }
+}
+.game-actions .game-music:is(:hover, :active, :focus-visible) { background: #344653; color: white; }
+.music-symbol { position: relative; }
+.game-music[aria-pressed=false] .music-symbol::after {
+  content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: 2px;
+  background: currentColor; transform: rotate(-48deg); box-shadow: 0 1px 1px #333;
+}
+.game-rules .text-theme-text-subtle { color: #394a56; }
+.dark .game-rules .text-theme-text-subtle { color: #d5e0e6; }
+.game-rules li > span { border-inline-start: 4px solid; padding-inline-start: .35em; }
+.hex-records header button { width: 44px; height: 44px; display: grid; place-items: center; }

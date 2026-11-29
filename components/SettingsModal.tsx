@@ -19,7 +19,6 @@ import { ChevronDownIcon } from '../icons/ChevronDownIcon';
  * and Player 2's control type (Human/AI/Online) with AI difficulty.
  * For Online play, board size selection is restricted to specific allowed sizes,
  * and timer settings are adjusted: "Per Turn" is disallowed, "Per Game" uses specific durations and increments.
- * The Swap Rule is mandatory for Online play and the checkbox is disabled.
  * For AI play, timer settings are now configurable but only apply to the human player's turn. Increment is hidden for AI.
  * "Game Setup", "Player Profiles", and "Appearance" sections are collapsible.
  * Also includes settings for chat notifications and browser notification permissions.
@@ -41,8 +40,6 @@ interface SettingsModalProps {
   onDurationPerGameChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   settingsIncrementSeconds: string;
   onIncrementSecondsChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
-  settingsSwapRuleEnabled: boolean;
-  onSwapRuleChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   settingsChatNotificationsEnabled: boolean; // New prop for chat notification preference
   onChatNotificationsEnabledChange: (enabled: boolean) => void; // New prop for handling change
   browserNotificationPermission: NotificationPermission; // New prop for current browser permission
@@ -81,7 +78,6 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   settingsDurationPerTurn, onDurationPerTurnChange,
   settingsDurationPerGame, onDurationPerGameChange,
   settingsIncrementSeconds, onIncrementSecondsChange,
-  settingsSwapRuleEnabled, onSwapRuleChange,
   settingsChatNotificationsEnabled, onChatNotificationsEnabledChange, // Destructure new props
   browserNotificationPermission, onRequestBrowserNotificationPermission, // Destructure new props
   settingsError,
@@ -234,21 +230,6 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                         : "Select the grid dimensions (NxN)."}
                     </p>
                     </div>
-                    <div className="mb-4"> 
-                        <label className={`flex items-center space-x-2 mt-1 ${isPlayer2Online ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-                            <input
-                            type="checkbox" checked={settingsSwapRuleEnabled} onChange={onSwapRuleChange}
-                            className="form-checkbox h-5 w-5 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark"
-                            disabled={isPlayer2Online}
-                            />
-                            <span className={`${labelBaseClasses} ${isPlayer2Online ? 'opacity-70' : ''}`}>Enable Swap Rule</span>
-                        </label>
-                        <p className="mt-1 text-xs text-theme-text-subtle">
-                            Allows second player to take first player's opening move.
-                            {isPlayer2Online && <span className="font-semibold"> (Required for Online play)</span>}
-                        </p>
-                    </div>
-
                     <div>
                         <h3 className={`${labelBaseClasses} mb-3`}>Timer Settings</h3>
                         <fieldset className={fieldsetClasses}>
