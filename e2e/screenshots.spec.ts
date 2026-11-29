@@ -96,6 +96,15 @@ test('local game page', async ({ page }, testInfo) => {
     }
   }
   await screenshot(page, 'local-game');
+  const viewport = page.viewportSize()!;
+  const ribbon = (await page.locator('.hex-turn-banner').boundingBox())!;
+  const board = (await page.locator('.hex-board').boundingBox())!;
+  const card = (await page.locator('.hex-game-card').boundingBox())!;
+  const edge = viewport.width > 1024 ? card.x + 1 : 0;
+  expect(Math.abs(ribbon.x - edge)).toBeLessThan(1);
+  expect(Math.abs(ribbon.x + ribbon.width - (viewport.width - edge))).toBeLessThan(1);
+  expect(ribbon.y).toBeGreaterThan(board.y);
+  expect(ribbon.y + ribbon.height).toBeLessThan(board.y + board.height);
 });
 
 test('Android inspired wheel opens its menu destinations', async ({ page }) => {
@@ -274,6 +283,9 @@ test('create-game and waiting-room pages', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Create Game' }).click();
   await expect(page.getByRole('heading', { name: 'Create Online Game' })).toBeVisible();
+  const size = page.getByLabel('Board Size');
+  await expect(size).toHaveCSS('padding-left', '12px');
+  await expect(size).toHaveCSS('background-position-x', /12px/);
   await screenshot(page, 'create-online-game');
 
   await page.getByTestId('submit-create-game-button').click();

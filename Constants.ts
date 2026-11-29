@@ -46,15 +46,6 @@ export function migratePlayerColor(color: string): string {
   return COLOR_PALETTE[legacy.indexOf(color)] ?? color;
 }
 
-// Both inks are opaque. Choose the one with the higher WCAG contrast.
-export function colorInk(color: string): string {
-  const linear = (offset: number) => {
-    const n = parseInt(color.slice(offset, offset + 2), 16) / 255;
-    return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-  };
-  return (0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5)) > 0.179 ? '#000000' : '#ffffff';
-}
-
 // --- Default Player Profiles ---
 /**
  * @const DEFAULT_PLAYER_1_PROFILE_BASE

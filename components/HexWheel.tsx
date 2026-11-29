@@ -1,4 +1,4 @@
-import { COLOR_PALETTE, colorInk } from '../Constants';
+import { COLOR_PALETTE } from '../Constants';
 import playIcon from '../icons/native/play.png';
 import settingsIcon from '../icons/native/settings.png';
 import replayIcon from '../icons/native/history.png';
@@ -130,7 +130,7 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
           <path className="wheel-wedge" d="M0 0L-75 -129.904H75Z" />
           <path d="M0 0L-60.56 -104.904" stroke="#d0d0d0" strokeWidth=".8" />
           <path d="M-75 -129.904H75L60.56 -104.904H-60.56Z" fill={colors[index]} />
-          <text x="0" y="-115" fill={colorInk(colors[index])} textAnchor="middle">{action.label}</text>
+          <text x="0" y="-115" textAnchor="middle">{action.label}</text>
           <image href={icons[action.key]} x="-17" y="-82" width="34" height="34" />
         </g>;
       })}

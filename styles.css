@@ -17,6 +17,7 @@
   --color-theme-icon-light-hover: #afafaf;
   --color-theme-icon-dark: #ffffff;
   --color-theme-icon-dark-hover: #f0f0f0;
+  --color-theme-link-light: #215f84;
   --color-theme-link-dark: #ffcc00;
   --color-theme-link-dark-hover: #ffdd44;
   --color-theme-button-primary-bg-light: #404040;
@@ -45,9 +46,9 @@
 .hex-home { color: #fff; text-align: center; }
 .hex-home-intro { font-size: 3.1rem; font-weight: 300; letter-spacing: .08em; line-height: 1; }
 .hex-home-subtitle { display: block; margin-top: .55rem; font-size: .75rem; font-weight: 600; letter-spacing: .24em; color: #d5d5d5; }
-.hex-wheel { position: relative; width: min(100%, 320px); aspect-ratio: 300 / 280; margin: 1.5rem auto 0; filter: drop-shadow(12px 16px 0 #232323); transition: transform 0ms cubic-bezier(.15,.7,.25,1); touch-action: none; }
+.hex-wheel { container-type: inline-size; position: relative; width: min(100%, 320px); aspect-ratio: 300 / 280; margin: 1.5rem auto 0; filter: drop-shadow(12px 16px 0 #232323); transition: transform 0ms cubic-bezier(.15,.7,.25,1); touch-action: none; }
 .hex-wheel-art { width: 100%; height: 100%; }
-.hex-wheel-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #333; font-size: 2.6rem; font-weight: 300; }
+.hex-wheel-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #333; font-size: 10cqi; font-weight: 300; }
 .hex-home-caption { max-width: 15rem; margin: 1.5rem auto 0; font-size: .95rem; color: #d1d1d1; line-height: 1.45; }
 
 
@@ -101,16 +102,26 @@
 }
 
 .hex-board-stage { position: relative; }
+.hex-board-stage:has(.hex-turn-banner) { display: grid; grid-template-columns: minmax(0, 1fr); }
 
-@media (min-width: 700px) {
-  .hex-board-stage .hex-turn-banner { position: absolute; z-index: 0; left: 0; right: 0; top: 29%; height: 35%; }
-  .hex-board-stage .hex-board { position: relative; z-index: 1; width: 81%; margin-left: auto; margin-right: 0; }
+.hex-board-stage .hex-turn-banner {
+  grid-area: 1 / 1;
+  align-self: center;
+  margin-inline: calc(0px - var(--game-gutter, 0px));
+  height: 36%;
+  pointer-events: none;
 }
+.hex-board-stage .hex-board { grid-area: 1 / 1; position: relative; width: 81%; margin-inline: auto 0; }
+.hex-turn-banner > * { text-align: end; width: 22%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hex-turn-banner strong { white-space: normal; }
 
 @media (max-width: 699px) {
-  .hex-board-stage .hex-turn-banner { margin: .35rem 0 .8rem; }
+  .hex-board-stage .hex-board { width: 96%; }
+  .hex-turn-banner { padding-inline: 2vw; }
+  .hex-turn-banner > * { width: 20%; }
+  .hex-turn-name { font-size: clamp(.7rem, 3.3vw, 1rem); }
+  .hex-turn-banner strong { font-size: clamp(.85rem, 4vw, 1.35rem); }
 }
-
 
 .hex-board {
   background: transparent;
@@ -149,9 +160,6 @@
   .hex-game-card > .text-sm.text-theme-text-subtle:has(> p:empty) {
     display: none;
   }
-  .hex-turn-banner {
-    margin: .25rem 0 .5rem;
-  }
   .hex-game-card > .mt-10 {
     margin-top: .5rem;
   }
@@ -177,8 +185,7 @@
   .hex-app-shell:has(.hex-stage) { display: block; padding: 0; }
   .show-menu .hex-stage { position: relative; width: 100%; max-width: none; height: 100dvh; overflow: hidden; }
   .show-menu .hex-home-intro { position: absolute; top: 7%; left: 5%; }
-  .show-menu .hex-wheel { position: absolute; top: 50%; left: 76%; width: min(111dvh, 75vw); margin: 0; translate: -50% -50%; filter: none; }
-  .show-menu .hex-wheel-center { font-size: 10dvh; }
+  .show-menu .hex-wheel { container-type: inline-size; position: absolute; top: 50%; left: 76%; width: min(111dvh, 75vw); margin: 0; translate: -50% -50%; filter: none; }
   .show-menu .native-account { display: block; position: absolute; bottom: 5%; left: 3%; background: white; color: #333; padding: .4rem 1.2rem; }
   .show-menu .hex-game-card, .show-board .hex-stage { display: none; }
   .show-board .hex-game-card { width: 100%; max-width: none; padding: .4rem 1rem; }
@@ -189,7 +196,6 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .show-menu .hex-home-intro { display: none; }
   .show-menu .native-player-name { display: block; position: absolute; top: 6%; left: 4%; }
-  .show-board .hex-board-stage .hex-turn-banner { position: absolute; inset: 29% 0 auto; height: 37%; margin: 0; }
   .show-board .hex-board-stage .hex-board { margin-left: auto; width: 83%; }
 }
 
@@ -211,7 +217,7 @@
 .hex-wheel-art { display: block; transition-property: transform; transition-timing-function: cubic-bezier(.17,.7,.3,1); }
 .hex-wheel-center { pointer-events: none; }
 .wheel-sector { cursor: pointer; outline: none; }
-.wheel-sector text { font: 500 12px Roboto, sans-serif; pointer-events: none; }
+.wheel-sector text { font: 600 12px Roboto, sans-serif; fill: white; stroke: #343434; stroke-width: 1.7px; stroke-linejoin: round; paint-order: stroke fill; pointer-events: none; }
 .wheel-sector image { pointer-events: none; transform-box: fill-box; transform-origin: center; transition: transform 120ms ease-out; }
 .wheel-wedge { fill: #f1f1f1; transition: fill 120ms ease-out; }
 .wheel-sector:focus-visible .wheel-wedge { fill: #d8e3e9; }
@@ -269,7 +275,15 @@
 .chat-drawer form button:disabled { background: #596571; }
 
 .show-board .native-menu { display: inline-flex; align-items: center; min-height: 44px; }
-.show-board .hex-game-card:not(:fullscreen):not(.fixed) { max-width: 64rem; }
+.hex-app-shell.show-board { padding-inline: 0; }
+.show-board .hex-game-card:not(:fullscreen):not(.fixed) {
+  --game-gutter: clamp(.75rem, 2.5vw, 2rem);
+  max-width: 64rem;
+  padding-inline: var(--game-gutter);
+}
+@media (min-width: 1025px) {
+  .show-board .hex-game-card:not(:fullscreen):not(.fixed) { border: 1px solid #626262; }
+}
 .game-actions .game-music { margin-inline-start: auto; }
 .game-clock { width: fit-content; max-width: 100%; margin: .5rem auto; padding: .4rem .85rem; border-radius: 12px; background: #20262b; color: #f5f7f9; font-variant-numeric: tabular-nums; }
 .clock-player { border-inline-start: 4px solid; padding-inline-start: .4rem; }
@@ -301,7 +315,19 @@
 .settings-group h3, .settings-group label span, .room-settings-sheet label { color: var(--ink); }
 .settings-group > button h3 { font-size: 1rem; }
 .settings-group .text-theme-text-subtle, .room-settings-sheet .text-theme-text-subtle { color: var(--muted); }
-:is(.settings-group,.room-settings-sheet) :is(select,input[type=text],input[type=number]) { min-height: 44px; padding: 8px 12px; background: var(--group); color: var(--ink); border: 1px solid var(--outline); border-radius: 9px; box-shadow: none; }
+:is(.settings-group,.room-settings-sheet) :where(select,input[type=text],input[type=number]) { min-height: 44px; padding: 8px 12px; background: var(--group); color: var(--ink); border: 1px solid var(--outline); border-radius: 9px; box-shadow: none; }
+:is(.settings-group,.room-settings-sheet) select {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-size: 5px 5px;
+  background-position: right 17px center, right 12px center;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  :is(.settings-group,.room-settings-sheet) select { appearance: auto; background-image: none; }
+}
 .settings-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .settings-choices label { display: inline-flex; align-items: center; gap: 6px; border-radius: 22px; min-height: 44px; padding: 4px 12px; box-shadow: inset 0 0 0 1px var(--outline); }
 .settings-group input { accent-color: var(--accent); }
@@ -319,6 +345,10 @@
 .game-footer, .waiting-room-code { color: #dce4ea; }
 .waiting-room-code { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .waiting-room-code input { color: #fff; background: #20262b; border-radius: .5rem; padding: .5rem .75rem; font-family: monospace; }
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .hex-home-intro { font-size: 1.6rem; }
+}
 
 @media (orientation: portrait) {
   .hex-app-shell.menu-only { justify-content: center !important; }

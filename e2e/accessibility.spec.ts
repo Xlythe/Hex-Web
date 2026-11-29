@@ -9,6 +9,25 @@ function luminance(rgb: string): number {
 }
 
 for (const theme of ['light', 'dark']) {
+  test(`menu labels and sign-up link are readable in the ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(mode => localStorage.setItem('hexGameThemeMode', mode), theme);
+    await page.goto('/');
+    const labels = page.locator('.wheel-sector text');
+    await expect(labels).toHaveCount(6);
+    for (const label of await labels.all()) {
+      await expect(label).toHaveCSS('fill', 'rgb(255, 255, 255)');
+      const outline = luminance(await label.evaluate(el => getComputedStyle(el).stroke));
+      expect(1.05 / (outline + .05)).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.locator('.hex-wheel-online').click();
+    await page.getByRole('button', {name: 'Login', exact: true}).click();
+    const link = page.getByRole('button', {name: /have an account/});
+    const ink = luminance(await link.evaluate(el => getComputedStyle(el).color));
+    const panel = page.getByRole('dialog').locator(':scope > div');
+    const surface = luminance(await panel.evaluate(el => getComputedStyle(el).backgroundColor));
+    expect((Math.max(ink, surface) + .05) / (Math.min(ink, surface) + .05)).toBeGreaterThanOrEqual(4.5);
+  });
+
   test(`clock and player labels are readable in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript(mode => {
       localStorage.setItem('hexGameThemeMode', mode);
