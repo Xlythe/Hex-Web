@@ -3,8 +3,9 @@
 [Play Hex on the web](https://hex.xlythe.com). Android and web players share
 Xlythe accounts, matchmaking, moves and chat. Profiles show the player's rating and match record. Google Play Games sign-in and achievements are available in the Android client. The browser uses Xlythe sign-in. Neither client has a Google Play leaderboard.
 
-Choose **Replay** to import a `.rhex` file or export a saved game. On Android
-these actions are under **History**. Both clients accept unversioned Android
+Drop a `.rhex` file onto the web game to start watching immediately. Choose
+**Replay** to import a file or download a saved game. On Android, open
+**History** to import or export. On Android 7 and later you can also drop a file there. Both clients accept unversioned Android
 saves and version 1 documents. Browser exports include move order, swap,
 colors, timers and the recorded outcome. Historical files without an outcome
 can identify a winner by a connected path.
@@ -35,10 +36,10 @@ This application is built with React and TypeScript, styled with Tailwind CSS, a
     - Timer Options: Off, Per Turn, Per Game (with configurable durations and optional increment for online/human games).
 - **Online Multiplayer (igGameCenter):**
     - User accounts (Sign Up, Login, Profile Management).
-    - Game Lobby: Browse and join public games.
-    - Custom Game Creation: Host games with preferred settings (board size, timer, rated, hidden).
-    - Waiting Room: Players gather, host can finalize settings, players signal readiness.
-    - In-Game Chat: Communicate with your opponent.
+    - Browse public games or create a private room and share its code. Your opponent can enter it in the lobby under **Join by code**.
+    - Pick **Your color** in the waiting room. The first player can choose any of seven colors. Both players see the same colors throughout the match.
+    - Either player can change the board size, clock or rated setting before play. Changes appear in chat and clear both ready flags. The match starts when both players choose **Ready Up**.
+    - Open the chat drawer from the upper-right corner to send messages during online play.
     - Online Undo: Request and respond to undo proposals.
     - Online Rematch: Offer and accept rematches after a game concludes.
     - Forfeit & Claim Loss: Manage game endings due to player actions or inactivity.
