@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sam.hex",
+      "sha256_cert_fingerprints": [
+        "9A:52:45:16:C7:A2:0D:2C:3C:4A:4C:66:72:20:9C:16:F7:31:77:83:7B:22:9E:FB:D6:76:37:4D:28:34:AC:41"
+      ]
+    }
+  }
+]
