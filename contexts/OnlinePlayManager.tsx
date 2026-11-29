@@ -715,7 +715,6 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setIsInWaitingRoom(true);
       setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
       setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
-      addSystemChatMessage(`Joined game room. Waiting for opponent.`);
       setOnlineGameStatusMessage("Waiting for opponent in game room.");
     } catch (err: any) {
       setOnlineGameStatusMessage(`Error finding game: ${err.message}`);
@@ -780,7 +779,6 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setOnlineGameSessionId(sid); setOnlineGameServer(server);
       gameController.setOnlineGameSession(sid, server);
       setOnlineGameStatusMessage(`Entering the room…`);
-      addSystemChatMessage(`You opened the room.`, Math.floor(Date.now()/1000));
 
       // The original Android client performed the handler handshake immediately
       // after board creation; the server can discard an unclaimed board quickly.
@@ -812,7 +810,6 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
       setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
       setOnlineGameStatusMessage("Game created. Waiting for opponent.");
-      addSystemChatMessage(`Game options set. Waiting for opponent.`, Math.floor(Date.now()/1000));
       return true;
     } catch (err: any) {
       setOnlineGameStatusMessage(`Error creating game: ${err.message}`);
@@ -888,7 +885,6 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       setIsInWaitingRoom(true);
       setUndoRequestState(UndoRequestState.IDLE); setOpponentUndoRequestDetails(null);
       setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
-      addSystemChatMessage(`You joined the room.`, Math.floor(Date.now()/1000));
       setOnlineGameStatusMessage(`You joined the room.`);
     } catch (err: any) {
       setOnlineGameStatusMessage(`Error joining lobby game: ${err.message}`);

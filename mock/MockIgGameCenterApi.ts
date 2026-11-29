@@ -199,7 +199,6 @@ export class MockIgGameCenterApi {
         currentSession.players.set(MOCK_BOT_UID, botPlayerInfo);
         this.addEventToBoard(sid, "JOIN", MOCK_BOT_UID, MOCK_BOT_NAME);
         this.addEventToBoard(sid, "PLACE", MOCK_BOT_UID, botPlace);
-        this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} has joined the game.`);
         delete currentSession.botAutoJoinTimeoutId;
         
         this.scheduleBotAutoReadyUpIfApplicable(sid); 
