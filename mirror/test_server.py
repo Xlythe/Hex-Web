@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
-from threading import Thread
+from threading import Barrier, Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -70,6 +70,51 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(undone.find("memberInfo").get("active"), "1")
         with closing(server.connect()) as db:
             self.assertEqual(server.game(db, sid)["board"], "100000000")
+
+    def test_private_rules_colors_and_readiness(self):
+        sid = self.call("/api_board_create.php", **self.first, private="1").findtext("sid")
+        self.handler(self.second, sid)
+        self.handler(self.second, sid, "PLACE", place="2")
+        self.handler(self.first, sid, "SETUP", timerTotal="300")
+        self.handler(self.first, sid, "START")
+        changed = self.handler(self.second, sid, "SETUP", boardSize="9", color="#22c55e")
+        options = changed.find("gameOptions")
+        self.assertEqual(("1", "300", "#22c55e"), tuple(options.findtext(k) for k in ("hidden", "timerTotal", "color2")))
+        self.assertFalse(any(p.get("stat") == "OFFERSTART" for p in changed.findall("playerList/player")))
+        with self.assertRaisesRegex(ValueError, "rules changed"):
+            self.handler(self.first, sid, "START", rulesRevision="0")
+        self.assertTrue(any("green" in e.get("data") for e in changed.findall("eventList/event")))
+        with self.assertRaisesRegex(ValueError, "available"):
+            self.handler(self.first, sid, "SETUP", color="#22c55e")
+        self.assertEqual(self.handler(self.second, sid, "START").find("sessionInfo").get("status"), "INIT")
+        active = self.handler(self.first, sid, "START")
+        self.assertEqual(active.find("sessionInfo").get("status"), "ACTIVE")
+        self.assertEqual(active.findtext("gameOptions/color2"), "#22c55e")
+        with self.assertRaises(ValueError):
+            self.handler(self.first, sid, "SETUP", boardSize="7")
+
+    def test_simultaneous_claims_for_the_same_color(self):
+        sid = self.call("/api_board_create.php", **self.first).findtext("sid")
+        self.handler(self.second, sid)
+        self.handler(self.second, sid, "PLACE", place="2")
+        both_seated = Barrier(2)
+
+        def claim(user):
+            both_seated.wait(timeout=5)
+            try:
+                self.handler(user, sid, "SETUP", color="#22c55e")
+                return "claimed"
+            except ValueError as error:
+                return str(error)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(claim, [self.first, self.second]))
+        self.assertCountEqual(["claimed", "Choose an available player color."], results)
+        for user in [self.first, self.second]:
+            state = self.handler(user, sid)
+            colors = [state.findtext("gameOptions/" + key) for key in ("color1", "color2")]
+            self.assertEqual(1, colors.count("#22c55e"))
+            self.assertEqual(2, len(set(colors)))
 
     def test_reject_occupied_seat_and_out_of_turn_move(self):
         sid = self.call("/api_board_create.php", **self.first, gid="12").findtext("sid")

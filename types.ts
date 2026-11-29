@@ -845,6 +845,7 @@ export interface WaitingRoomPlayer extends IgPlayerInfo {
  * Uses `private` for consistency with server expectations on game privacy control.
  */
 export interface WaitingRoomGameSetupParams {
+  color?: string;
   boardSize?: number;    // Game board dimension (N for NxN)
   timerTotal?: number;   // Total game time per player in seconds
   timerInc?: number;     // Increment per move in seconds
@@ -973,7 +974,7 @@ export interface OnlinePlayContextType {
   isFetchingLobby: boolean;
   lobbyError: string | null;
   fetchLobbyGames: () => Promise<void>;
-  joinLobbyGame: (session: LobbyGameSession) => Promise<void>;
+  joinLobbyGame: (session: Pick<LobbyGameSession, 'sid' | 'server'> & Partial<LobbyGameSession>) => Promise<void>;
   chatMessages: ChatMessage[];
   sendChatMessage: (messageText: string) => Promise<void>;
   waitingRoomData: WaitingRoomStateData | null;

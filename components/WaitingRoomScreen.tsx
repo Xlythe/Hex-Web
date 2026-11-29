@@ -3,6 +3,7 @@ import React, { useState, ChangeEvent, useMemo } from 'react';
 import { useOnlinePlay } from '../hooks/useOnlinePlay';
 import { useAuth } from '../hooks/useAuth';
 import ChatWindow from './ChatWindow';
+import ColorPicker from './ColorPicker';
 import {
   WaitingRoomPlayer,
   PlayerStat,
@@ -11,24 +12,22 @@ import {
   AllowedIncrementSecondsType,
 } from '../types';
 import {
-  ALLOWED_ONLINE_SIZES,
+  COLOR_PALETTE, ALLOWED_ONLINE_SIZES,
   ALLOWED_ONLINE_GAME_DURATIONS_SECONDS,
   ALLOWED_INCREMENT_SECONDS,
   DEFAULT_ONLINE_BOARD_SIZE,
   DEFAULT_ONLINE_GAME_DURATION_SECONDS,
   DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS,
 } from '../Constants';
-import { ChatBubbleIcon } from '../icons/ChatBubbleIcon'; // Import ChatBubbleIcon
 import { useSoundEffects } from '../hooks/useSoundEffects'; // Added
 import { useBackgroundMusic } from '../hooks/useBackgroundMusic'; // Added
-import { useGameSession } from '../hooks/useGameSession'; // To get gameOptions
 
 /**
  * @file WaitingRoomScreen.tsx
  * Displays the waiting room interface for an online Hex game.
  * Users can see game settings, other players, choose their spot, signal readiness,
- * and chat. The host can modify game settings before the game starts.
- * Players can un-ready if they previously readied up. Host settings are locked if any player is ready.
+ * and chat. Either seated player can propose new rules before the game starts.
+ * Rule changes clear any earlier readiness.
  */
 
 // --- Helper Components ---
@@ -57,7 +56,7 @@ const GameSettingItem = <T extends string | number>({
   id,
   currentValue,
   isEditable,
-  canInteract, // This now incorporates the "isAnyPlayerReady" logic from parent
+  canInteract,
   options,
   onChange,
   valueToDisplay,
@@ -94,38 +93,10 @@ const GameSettingItem = <T extends string | number>({
   );
 };
 
-interface ChatToggleButtonProps {
-  onClick: () => void;
-  hasUnreadMessages: boolean;
-}
-
-/**
- * Floating action button to open/toggle the chat window.
- */
-const ChatToggleButton: React.FC<ChatToggleButtonProps> = ({ onClick, hasUnreadMessages }) => (
-  <button
-    onClick={onClick}
-    className="fixed bottom-4 right-4 p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover rounded-full bg-theme-card-bg-light dark:bg-theme-card-bg-dark shadow-lg z-50"
-    aria-label="Open Chat"
-    title="Open Chat"
-  >
-    <ChatBubbleIcon className="w-6 h-6" />
-    {hasUnreadMessages && (
-      <span className="absolute -top-1 -right-1 flex h-3 w-3">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-        <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-      </span>
-    )}
-  </button>
-);
-
-
-// --- Main Component ---
-
 const WaitingRoomScreen: React.FC = () => {
   // --- Hooks ---
   const {
-    waitingRoomData,    
+    onlineGameServer, onlineGameSessionId, waitingRoomData,
     chatMessages,       
     sendChatMessage,    
     selectPlayerPlace,  
@@ -137,7 +108,6 @@ const WaitingRoomScreen: React.FC = () => {
     leaveOnlineGame     
   } = useOnlinePlay();
   const { loggedInUser } = useAuth(); 
-  const { gameOptions: localGameOptions } = useGameSession(); 
   const { isMusicEnabled } = useBackgroundMusic(); 
   const { isSoundEffectsEnabled, playMessageChimeSound } = useSoundEffects({ isGloballyEnabled: isMusicEnabled }); 
 
@@ -148,11 +118,6 @@ const WaitingRoomScreen: React.FC = () => {
     () => playerList?.find(player => player.uid === loggedInUser?.uid),
     [playerList, loggedInUser?.uid],
   );
-  const isAnyPlayerReady = useMemo(
-    () => playerList?.some(player => player.stat === PlayerStat.OFFERSTART) || false,
-    [playerList],
-  );
-
   // --- Early Exit for Loading/Error States ---
   if (!waitingRoomData || !loggedInUser) {
     return (
@@ -168,11 +133,12 @@ const WaitingRoomScreen: React.FC = () => {
   const {
     sessionInfo,        
     gameOptions,        
-    isCurrentUserHost,  
+
     isLoading: isWaitingRoomDataLoading, 
     error: waitingRoomError 
   } = waitingRoomData;
 
+  const canEditRules = currentUserData?.place === '1' || currentUserData?.place === '2';
   const currentUserPlayerPlace = currentUserData?.place; 
   const isCurrentUserPlayerReady = currentUserData?.stat === PlayerStat.OFFERSTART; 
 
@@ -210,7 +176,7 @@ const WaitingRoomScreen: React.FC = () => {
     key: K,
     parser: (value: string) => WaitingRoomGameSetupParams[K]
   ) => (e: ChangeEvent<HTMLSelectElement>) => {
-    if (!isCurrentUserHost || !isGameInInitPhase || !canInteractGlobally || isAnyPlayerReady) return;
+    if (!canEditRules || !isGameInInitPhase || !canInteractGlobally) return;
     
     if ((key === 'timerTotal' || key === 'timerInc') && isTimerEffectivelyOff) {
         return;
@@ -221,7 +187,7 @@ const WaitingRoomScreen: React.FC = () => {
   };
 
   const handleTimerModeChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    if (!isCurrentUserHost || !isGameInInitPhase || !canInteractGlobally || isAnyPlayerReady) return;
+    if (!canEditRules || !isGameInInitPhase || !canInteractGlobally) return;
     const newMode = e.target.value as TimerMode | 'off';
 
     if (newMode === 'off') {
@@ -240,7 +206,7 @@ const WaitingRoomScreen: React.FC = () => {
   };
 
   const handleRatedChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (!isCurrentUserHost || !isGameInInitPhase || !canInteractGlobally || isAnyPlayerReady) return;
+    if (!canEditRules || !isGameInInitPhase || !canInteractGlobally) return;
     const newRatedStatus = e.target.checked ? '1' : '0'; 
     updateWaitingRoomGameSetup({ scored: newRatedStatus });
   };
@@ -255,8 +221,8 @@ const WaitingRoomScreen: React.FC = () => {
   };
 
   const getPlayerHexColor = (place: string): string => {
-    if (place === '1') return localGameOptions.player1Profile.color;
-    if (place === '2') return localGameOptions.player2Profile.color;
+    if (place === '1') return (gameOptions?.color1 ?? COLOR_PALETTE[0]);
+    if (place === '2') return (gameOptions?.color2 ?? COLOR_PALETTE[1]);
     return '#9CA3AF'; 
   };
 
@@ -267,8 +233,8 @@ const WaitingRoomScreen: React.FC = () => {
   // --- Render Functions ---
 
   const renderPlayerActionButtons = () => {
-    const p1Color = localGameOptions.player1Profile.color;
-    const p2Color = localGameOptions.player2Profile.color;
+    const p1Color = (gameOptions?.color1 ?? COLOR_PALETTE[0]);
+    const p2Color = (gameOptions?.color2 ?? COLOR_PALETTE[1]);
     const buttonBaseClasses = "w-full sm:w-auto px-6 py-3 font-semibold rounded-lg shadow-md text-white disabled:opacity-50 filter hover:brightness-90 dark:hover:brightness-110";
 
     if (isCurrentUserPlayerReady) {
@@ -330,41 +296,48 @@ const WaitingRoomScreen: React.FC = () => {
   // --- Main Component Render ---
   return (
     <div className="p-4 md:p-6 space-y-4 h-full flex flex-col text-theme-text-primary dark:text-theme-icon-dark">
+      <label className="block px-4">Room code <input aria-label="Room code" readOnly value={onlineGameServer + ':' + onlineGameSessionId} onFocus={e => e.target.select()} /></label>
       {waitingRoomError && <p className="text-center text-red-500 dark:text-red-400 p-2 bg-red-100 dark:bg-red-900/50 rounded-md">{waitingRoomError}</p>}
 
       <div className="p-3 bg-theme-divider-light dark:bg-theme-divider-dark rounded-lg shadow">
         <h3 className="text-lg font-semibold mb-3">Game Settings</h3>
+        {canEditRules && <fieldset disabled={!canInteractGlobally}>
+          <legend>Your color</legend>
+          <ColorPicker availableColors={[...COLOR_PALETTE]} selectedColor={getPlayerHexColor(currentUserPlayerPlace!)}
+            disabledColor={getPlayerHexColor(currentUserPlayerPlace === '1' ? '2' : '1')}
+            onColorSelect={color => updateWaitingRoomGameSetup({color})} />
+        </fieldset>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
           <GameSettingItem
             label="Board Size"
             id="boardSize"
             currentValue={gameOptions?.boardSize || DEFAULT_ONLINE_BOARD_SIZE}
-            isEditable={isCurrentUserHost && isGameInInitPhase}
+            isEditable={canEditRules && isGameInInitPhase}
             canInteract={canInteractGlobally}
             options={ALLOWED_ONLINE_SIZES.map(size => ({ value: size, label: `${size}x${size}` }))}
             onChange={handleGameOptionChange('boardSize', (v) => parseInt(v, 10))}
             valueToDisplay={`${gameOptions?.boardSize || 'N/A'}x${gameOptions?.boardSize || 'N/A'}`}
             inputClassName={textInputBaseClasses}
             labelClassName={labelBaseClasses}
-            disabled={isAnyPlayerReady && isCurrentUserHost}
+            disabled={!canInteractGlobally}
           />
 
           <div>
             <label htmlFor="isRated" className={`${labelBaseClasses} mb-1`}>Rated Game</label>
-            {isCurrentUserHost && isGameInInitPhase ? (
+            {canEditRules && isGameInInitPhase ? (
               <label className="flex items-center space-x-2 cursor-pointer mt-1.5">
                 <input
                   type="checkbox"
                   id="isRated"
                   checked={gameOptions?.scored === '1'}
                   onChange={handleRatedChange}
-                  disabled={!canInteractGlobally || (isAnyPlayerReady && isCurrentUserHost)}
+                  disabled={!canInteractGlobally}
                   className="form-checkbox h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-gray-700"
                 />
                 <span className="text-sm">{gameOptions?.scored === '1' ? "Yes (Scored)" : "No (Unscored)"}</span>
               </label>
             ) : (
-              <p className={`text-sm pt-1.5 ${(isAnyPlayerReady && isCurrentUserHost) ? 'opacity-50' : ''}`}>{gameOptions?.scored === '1' ? "Yes (Scored)" : "No (Unscored)"}</p>
+              <p className={`text-sm pt-1.5 `}>{gameOptions?.scored === '1' ? "Yes (Scored)" : "No (Unscored)"}</p>
             )}
           </div>
 
@@ -373,42 +346,42 @@ const WaitingRoomScreen: React.FC = () => {
               label="Timer Mode"
               id="timerMode"
               currentValue={isTimerEffectivelyOff ? 'off' : 'perGame'}
-              isEditable={isCurrentUserHost && isGameInInitPhase}
+              isEditable={canEditRules && isGameInInitPhase}
               canInteract={canInteractGlobally}
               options={[{ value: 'off', label: 'Off' }, { value: 'perGame', label: 'Per Game' }]}
               onChange={handleTimerModeChange}
               valueToDisplay={isTimerEffectivelyOff ? 'Off' : 'Per Game'}
               inputClassName={textInputBaseClasses}
               labelClassName={labelBaseClasses}
-              disabled={(isAnyPlayerReady && isCurrentUserHost)}
+              disabled={!canInteractGlobally}
             />
             
              <GameSettingItem
                 label="Time Per Game"
                 id="timerDuration"
                 currentValue={gameOptions?.timerTotal || DEFAULT_ONLINE_GAME_DURATION_SECONDS}
-                isEditable={isCurrentUserHost && isGameInInitPhase && !isTimerEffectivelyOff}
+                isEditable={canEditRules && isGameInInitPhase && !isTimerEffectivelyOff}
                 canInteract={canInteractGlobally}
                 options={ALLOWED_ONLINE_GAME_DURATIONS_SECONDS.map(sec => ({ value: sec, label: formatTimerDurationForDisplay(sec) }))}
                 onChange={handleGameOptionChange('timerTotal', (v) => parseInt(v, 10))}
                 valueToDisplay={formatTimerDurationForDisplay(gameOptions?.timerTotal || 0)}
                 inputClassName={textInputBaseClasses}
                 labelClassName={labelBaseClasses}
-                disabled={isTimerEffectivelyOff || (isAnyPlayerReady && isCurrentUserHost)} 
+                disabled={isTimerEffectivelyOff}
             />
 
             <GameSettingItem
                 label="Increment Per Move"
                 id="timerIncrement"
                 currentValue={(gameOptions?.timerInc as AllowedIncrementSecondsType) || DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS}
-                isEditable={isCurrentUserHost && isGameInInitPhase && !isTimerEffectivelyOff}
+                isEditable={canEditRules && isGameInInitPhase && !isTimerEffectivelyOff}
                 canInteract={canInteractGlobally}
                 options={ALLOWED_INCREMENT_SECONDS.map(sec => ({ value: sec, label: `+${sec}s` }))}
                 onChange={handleGameOptionChange('timerInc', (v) => parseInt(v, 10) as AllowedIncrementSecondsType)}
                 valueToDisplay={`+${gameOptions?.timerInc || 0}s`}
                 inputClassName={textInputBaseClasses}
                 labelClassName={labelBaseClasses}
-                disabled={isTimerEffectivelyOff || (isAnyPlayerReady && isCurrentUserHost)}
+                disabled={isTimerEffectivelyOff}
             />
           </div>
         </div>
@@ -459,28 +432,18 @@ const WaitingRoomScreen: React.FC = () => {
       </div>
 
       <div className="mt-auto"> 
-        {isChatMaximized && (
+
           <ChatWindow
             messages={chatMessages}
             onSendMessage={sendChatMessage}
             localUserUid={loggedInUser.uid}
             isMaximized={isChatMaximized} 
-            onToggleMaximized={() => setIsChatMaximized(false)}
+            onToggleMaximized={() => setIsChatMaximized(open => !open)}
             isLoading={isOnlineActionLoading} 
             soundEffectsEnabled={isSoundEffectsEnabled}
             playMessageChimeSound={playMessageChimeSound}
           />
-        )}
       </div>
-      {!isChatMaximized && (
-        <ChatToggleButton
-          onClick={() => setIsChatMaximized(true)}
-          hasUnreadMessages={
-            chatMessages.length > 0 &&
-            chatMessages[chatMessages.length - 1].senderUid !== loggedInUser.uid
-          }
-        />
-      )}
     </div>
   );
 };

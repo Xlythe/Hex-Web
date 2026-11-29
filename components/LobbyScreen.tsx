@@ -33,6 +33,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ onClose }) => {
    * This helps in providing specific feedback for the joining action and preventing concurrent join attempts.
    * Null if no join attempt is currently active from this screen.
    */
+  const [code, setCode] = useState('');
   const [currentlyJoiningSid, setCurrentlyJoiningSid] = useState<string | null>(null);
 
   /**
@@ -152,6 +153,15 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ onClose }) => {
         {renderContent()}
       </div>
 
+       <form className="flex gap-2 p-3" onSubmit={event => {
+         event.preventDefault();
+         const [server, sid] = code.trim().split(':');
+         void joinLobbyGame({ server, sid });
+       }}>
+         <input aria-label="Room code" placeholder="Room code" required pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,62}:[A-Za-z0-9_\-]{1,100}"
+           value={code} onChange={e => setCode(e.target.value)} className="flex-1 min-w-0 rounded border px-3" />
+         <button disabled={isOnlineActionLoading || !code.trim()} className="rounded border px-3 py-2">Join by code</button>
+       </form>
        {/* Global joining status message: displayed if a join attempt is active from this screen. */}
        {(isOnlineActionLoading && isCurrentlyJoiningAnyGame) && (
         <div className="text-center mt-4 text-yellow-500 dark:text-theme-link-dark animate-pulse">

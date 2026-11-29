@@ -23,6 +23,14 @@ from xml.etree import ElementTree as ET
 DB_PATH = os.environ.get("HEX_MIRROR_DB", "/data/hex.sqlite3")
 PORT = int(os.environ.get("PORT", "8997"))
 SERVER = "hex1"
+COLORS = {"#ef4444": "red", "#3b82f6": "blue", "#22c55e": "green", "#eab308": "yellow",
+          "#a855f7": "purple", "#f97316": "orange", "#ec4899": "pink"}
+
+
+def room_options(current):
+    # Supply the same seat defaults to both clients, including rooms from older versions.
+    return {"rulesRevision": 0, "color1": "#ef4444", "color2": "#3b82f6", **json.loads(current["options"])}
+
 MAX_BODY = 8192
 TRUST_PROXY_IP = os.environ.get("HEX_TRUST_PROXY_IP") == "1"
 
@@ -312,7 +320,7 @@ def response(db, values, user, current):
         moves = db.execute("SELECT coordinate FROM moves WHERE sid=? ORDER BY move_index", (sid,))
         tag(data, "moves", ",".join(row[0] for row in moves))
     options = tag(root, "gameOptions", None)
-    for key, value in json.loads(current["options"]).items():
+    for key, value in room_options(current).items():
         tag(options, "hidden" if key == "private" else key, value)
     tag(root, "elapsed", "0")
     return xml(root)
@@ -350,25 +358,44 @@ def command(db, values):
         db.execute("UPDATE members SET seat=?,stat='NONE' WHERE sid=? AND uid=?", (new_seat, sid, uid))
         emit(db, sid, uid, "PLACE", new_seat)
     elif cmd == "SETUP":
-        if uid != current["owner"] or current["status"] != "INIT":
-            raise ValueError("Only the room owner can change setup.")
+        if seat not in (1, 2) or current["status"] != "INIT":
+            raise ValueError("Only seated players may change rules before the game starts.")
         size = int(values.get("boardSize", current["board_size"]))
         if not 3 <= size <= 19:
             raise ValueError("Board size must be from 3 to 19.")
-        options = json.loads(current["options"])
-        total = int(values.get("timerTotal", 0))
-        increment = int(values.get("timerInc", 0))
+        options = room_options(current)
+        total = int(values.get("timerTotal", options["timerTotal"]))
+        increment = int(values.get("timerInc", options["timerInc"]))
         if not (0 <= total <= 86400 and 0 <= increment <= 3600):
             raise ValueError("Invalid game clock.")
-        options.update({"boardSize": size, "timerTotal": total,
-                        "timerInc": increment,
-                        "scored": "1" if values.get("scored") == "1" else "0",
-                        "private": "1" if values.get("private") == "1" else "0"})
-        update_game(db, sid, board_size=size, board="0" * (size * size), options=json.dumps(options))
-        emit(db, sid, uid, "OPTIONS")
+        updated = {**options, "boardSize": size, "timerTotal": total, "timerInc": increment}
+        if "color" in values:
+            color = values["color"].lower()
+            if color not in COLORS or color == options[f"color{3 - seat}"]:
+                raise ValueError("Choose an available player color.")
+            updated[f"color{seat}"] = color
+        for key in ("scored", "private"):
+            if key in values:
+                if values[key] not in ("0", "1"):
+                    raise ValueError("Invalid room option.")
+                updated[key] = values[key]
+        if uid != current["owner"] and updated["private"] != options["private"]:
+            raise ValueError("Only the host can change room visibility.")
+        if updated != options:
+            labels = {f"color{seat}": f"player {seat} color {COLORS[updated[f'color{seat}']]}",
+                      "boardSize": f"board {size}×{size}", "timerTotal": f"clock {total}s",
+                      "timerInc": f"increment {increment}s", "scored": "rated" if updated["scored"] == "1" else "unrated",
+                      "private": "private room" if updated["private"] == "1" else "public room"}
+            changes = ", ".join(label for key, label in labels.items() if options[key] != updated[key])
+            updated["rulesRevision"] = options["rulesRevision"] + 1
+            update_game(db, sid, board_size=size, board="0" * (size * size), options=json.dumps(updated))
+            db.execute("UPDATE members SET stat='NONE' WHERE sid=? AND stat='OFFERSTART'", (sid,))
+            emit(db, sid, uid, "OPTIONS", f"{user['name']} changed the rules: {changes}.")
     elif cmd == "START":
         if current["status"] != "INIT" or seat not in (1, 2):
             raise ValueError("Take a seat before starting.")
+        if "rulesRevision" in values and values["rulesRevision"] != str(room_options(current)["rulesRevision"]):
+            raise ValueError("The rules changed. Review them before readying up.")
         if values.get("client") == "web":
             db.execute("INSERT OR IGNORE INTO web_seats VALUES(?,?)", (sid, uid))
         db.execute("UPDATE members SET stat='OFFERSTART' WHERE sid=? AND uid=?", (sid, uid))

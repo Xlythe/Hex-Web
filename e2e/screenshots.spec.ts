@@ -285,6 +285,7 @@ test('create-game and waiting-room pages', async ({ page }) => {
 });
 
 test('online game and chat pages', async ({ page }) => {
+  test.setTimeout(75000);
   await configureOnlinePlay(page);
   await createAccount(page);
   await page.getByRole('button', { name: 'Create Game' }).click();
@@ -294,10 +295,15 @@ test('online game and chat pages', async ({ page }) => {
     timeout: 15_000,
   });
   await expect(page.getByRole('button', { name: 'Open Chat' })).toHaveCount(1);
+  await page.getByRole('button', {name: 'Ready Up'}).click({timeout: 30000});
+  await expect(page.getByRole('button', {name: 'Cell R1C1 Empty'})).toBeVisible({timeout: 30000});
   await screenshot(page, 'online-game');
 
   await page.getByRole('button', { name: 'Open Chat' }).click();
   await expect(page.getByRole('heading', { name: 'Game Chat' })).toBeVisible();
+  await page.getByLabel('Message your opponent').fill('Good luck!');
+  await page.getByRole('button', {name: 'Send message'}).click();
+  await expect(page.getByRole('log')).toContainText('Good luck!');
   await screenshot(page, 'game-chat');
 });
 
@@ -308,4 +314,22 @@ test('landscape main menu matches the Android composition', async ({ page }, tes
   await expect(page.getByRole('button', { name: 'Cell R1C1 Empty' })).toBeVisible();
   await page.getByRole('button', { name: 'Exit', exact: true }).click();
   await expect(page.locator('.hex-wheel')).toBeVisible();
+});
+
+test('all six home menu sectors open their destinations', async ({page}) => {
+  for (const [sector, destination] of [
+    ['settings', 'Game Settings'], ['online', 'Login'], ['replay', 'Import replay'],
+    ['help', 'Game Rules & Help'], ['account', 'Player records'], ['play', 'Cell R1C1 Empty'],
+  ]) {
+    await page.goto('/');
+    await page.locator('.hex-wheel-' + sector).click();
+    if (sector === 'play' || sector === 'online') {
+      await expect(page.getByRole('button', {name: destination, exact:true})).toBeVisible();
+    } else if (sector === 'replay') {
+      await expect(page.getByLabel(destination)).toBeVisible();
+    } else {
+      await expect(page.getByRole('heading', {name: destination, exact:true})).toBeVisible();
+    }
+    if (sector === 'play') await expect(page.getByRole('button', {name:'Open Chat'})).toHaveCount(0);
+  }
 });

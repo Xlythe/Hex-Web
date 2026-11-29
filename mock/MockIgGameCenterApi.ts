@@ -17,7 +17,7 @@ import {
 } from '../types'; // Importing type definitions for API requests, responses, and data structures.
 import { getOrGenerateNetworkUid } from '../utils'; // Utility function (not directly used in this mock's core logic but might be relevant for a fuller implementation).
 import { APP_ID, APP_CODE } from '../IgGameCenterApi'; // Constants for a real API (not used in mock).
-import { MOCK_BOT_UID, MOCK_BOT_NAME, DEFAULT_BOARD_SIZE, DEBUG, HEX_GID } from '../Constants'; // Constants for identifying the mock bot.
+import { COLOR_PALETTE, MOCK_BOT_UID, MOCK_BOT_NAME, DEFAULT_BOARD_SIZE, DEBUG, HEX_GID } from '../Constants'; // Constants for identifying the mock bot.
 import { decodeHexMove, encodeHexMove } from '../server/igGameCenterProtocol';
 
 /**
@@ -233,7 +233,6 @@ export class MockIgGameCenterApi {
 
         currentBotInfo.stat = PlayerStat.OFFERSTART;
         this.addEventToBoard(sid, "START", MOCK_BOT_UID); // Data is n/a for START event
-        this.addEventToBoard(sid, "NOTICE", "0", `${MOCK_BOT_NAME} (Bot) is ready!`);
         delete currentSession.botAutoReadyTimeoutId;
 
         this.tryStartActiveGame(sid); 
@@ -254,7 +253,6 @@ export class MockIgGameCenterApi {
 
     if (allReady) {
         boardSession.gameStatus = 'ACTIVE';
-        this.addEventToBoard(sid, "NOTICE", "0", "All players ready. Game starting!");
         this.addEventToBoard(sid, "ACTIVE", "0", "Game is now active"); 
 
         const playerArray = Array.from(boardSession.players.values());
@@ -836,10 +834,14 @@ export class MockIgGameCenterApi {
         break;
       }
       case "SETUP": { 
-        if (params.uid !== boardSession.ownerUid) {
-            this.addEventToBoard(params.sid, "NOTICE", "0", `Only the host (${boardSession.ownerName}) can setup the game.`);
-            break;
-        }
+        const seat = boardSession.playerPlaces.get(params.uid);
+        if (seat !== '1' && seat !== '2') return {error: true, message: 'Take a seat before changing rules.'};
+        const before = {color1: COLOR_PALETTE[0], color2: COLOR_PALETTE[1], ...boardSession.gameOptions};
+        const rivalColor = seat === '1' ? before.color2 : before.color1;
+        if (params.color && (!COLOR_PALETTE.some(color => color === params.color) || rivalColor === params.color))
+          return {error: true, message: 'Choose an available player color.'};
+        if (params.private !== undefined && params.uid !== boardSession.ownerUid && params.private !== before.private)
+          return {error: true, message: 'Only the host can change room visibility.'};
         if (boardSession.gameStatus !== 'INIT') {
             this.addEventToBoard(params.sid, "NOTICE", "0", `Game options can only be set before the game starts.`);
             break;
@@ -861,15 +863,21 @@ export class MockIgGameCenterApi {
         const newPrivateStatus = params.private !== undefined ? params.private as '0' | '1' : (boardSession.gameOptions?.private ?? '0');
 
         boardSession.gameOptions = {
-            ...(boardSession.gameOptions || {}), 
+            ...before,
+            ...(params.color ? { [`color${seat}`]: params.color } : {}),
             boardSize: newBoardSize || boardSession.boardSize,
             timerTotal: params.timerTotal ? parseInt(params.timerTotal, 10) : (boardSession.gameOptions?.timerTotal ?? 0), 
             timerInc: params.timerInc ? parseInt(params.timerInc, 10) : (boardSession.gameOptions?.timerInc ?? 0), 
             scored: (params.scored as '0' | '1') || boardSession.gameOptions?.scored || '0',
             private: newPrivateStatus,
         };
-        this.addEventToBoard(params.sid, "OPTIONS", params.uid, JSON.stringify(boardSession.gameOptions)); 
-        this.addEventToBoard(params.sid, "NOTICE", "0", `Game options updated by host ${user.name}.`);
+        const changed = Object.entries(boardSession.gameOptions).filter(([key, val]) => before[key as keyof typeof before] !== val);
+        if (changed.length) {
+          for (const player of boardSession.players.values()) if (player.stat === PlayerStat.OFFERSTART) player.stat = PlayerStat.NONE;
+          this.addEventToBoard(params.sid, 'OPTIONS', params.uid,
+            `${user.name} changed the rules: ${changed.map(([key, value]) => `${key} ${value}`).join(', ')}.`);
+          this.scheduleBotAutoReadyUpIfApplicable(params.sid);
+        }
         break;
       }
       case "REFRESH":
@@ -982,7 +990,6 @@ export class MockIgGameCenterApi {
         if(playerOfferingStart && playerOfferingStart.stat !== PlayerStat.OFFERSTART) {
             playerOfferingStart.stat = PlayerStat.OFFERSTART; 
             this.addEventToBoard(params.sid, "START", params.uid); // data="n/a" as per spec
-            this.addEventToBoard(params.sid, "NOTICE", "0", `${playerOfferingStart.name} is ready!`);
             this.tryStartActiveGame(params.sid);
         } else if (playerOfferingStart && playerOfferingStart.stat === PlayerStat.OFFERSTART) {
             this.addEventToBoard(params.sid, "NOTICE", "0", `${playerOfferingStart.name} is already ready.`);

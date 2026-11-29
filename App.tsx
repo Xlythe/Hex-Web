@@ -385,13 +385,14 @@ const AppContent: React.FC = () => {
     requestAnimationFrame(() => document.querySelector('.hex-replay-anchor')?.scrollIntoView());
   }
 
-  async function importReplay(file?: File) {
+  async function importReplay(file?: File, play = false) {
     if (!file) return;
     try {
       if (file.size > MAX_REPLAY_BYTES) throw new Error('Replay exceeds 1 MiB.');
       const game = readReplay(await file.text());
       setCompletedGames(games => [game, ...games].slice(0, 20));
       setReplayError('');
+      if (play) await handleStartReplayRequest(game);
     } catch (error) {
       setReplayError(error instanceof Error ? error.message : 'Unable to import replay.');
     }
@@ -558,14 +559,15 @@ const AppContent: React.FC = () => {
   }, [gameOptions.player2ControlType, onlineGameSessionId, loggedInUser, gameController, openConfirmationModal, leaveOnlineGame, startGame]);
 
   const handleStartReplayRequest = useCallback(async (gameToReplay: CompletedGameEntry) => {
+    const play = () => { setScreen('board'); startReplay(gameToReplay); };
     if (gameOptions.player2ControlType === PlayerControlType.ONLINE && loggedInUser && onlineGameSessionId) {
-      openConfirmationModal({ title: "Leave Online Game for Replay?", message: "Starting a replay will end your current online game. Are you sure?", onConfirmAction: async () => { await leaveOnlineGame(); startReplay(gameToReplay); }, confirmButtonText: "Leave & Start Replay", confirmButtonClassName: "bg-red-600 hover:bg-red-700 text-white" });
+      openConfirmationModal({ title: "Leave Online Game for Replay?", message: "Starting a replay will end your current online game. Are you sure?", onConfirmAction: async () => { await leaveOnlineGame(); play(); }, confirmButtonText: "Leave & Start Replay", confirmButtonClassName: "bg-red-600 hover:bg-red-700 text-white" });
       return;
     }
-    if (gameController?.canUndo() || (gameController?.turnCount ?? 0) > 0) {
-      openConfirmationModal({ title: "Start Replay?", message: "Starting a replay will end the current game. Are you sure?", onConfirmAction: () => startReplay(gameToReplay), confirmButtonText: "Start Replay" });
+    if (gameController?.gamePhase === GamePhase.PLAYING && (gameController?.turnCount ?? 0) > 0) {
+      openConfirmationModal({ title: "Start Replay?", message: "Starting a replay will end the current game. Are you sure?", onConfirmAction: play, confirmButtonText: "Start Replay" });
     } else {
-      startReplay(gameToReplay);
+      play();
     }
   }, [gameOptions.player2ControlType, onlineGameSessionId, loggedInUser, gameController, openConfirmationModal, leaveOnlineGame, startReplay]);
 
@@ -656,6 +658,21 @@ const AppContent: React.FC = () => {
   const handleClaimOpponentLoss = useCallback(() => {
     openConfirmationModal({ title: "Claim Opponent's Loss?", message: "Are you sure you want to claim victory due to opponent inactivity or disconnection? This will end the game.", onConfirmAction: async () => { if (claimOpponentLoss) await claimOpponentLoss(); }, confirmButtonText: "Claim Victory", confirmButtonClassName: "bg-yellow-500 hover:bg-yellow-600 text-white" });
   }, [openConfirmationModal, claimOpponentLoss]);
+
+  function openOnlineSection() {
+    const enter = () => {
+      if (gameOptions.player2ControlType !== PlayerControlType.ONLINE) {
+        updateGameOptionsAndSave(gameOptions.boardSize, gameOptions.timerSettings, true,
+          gameOptions.player1Profile, gameOptions.player2Profile, gameOptions.themeMode, gameOptions.player2LocalName,
+          PlayerControlType.ONLINE, gameOptions.aiDifficulty, gameOptions.chatNotificationsEnabled);
+      }
+      setScreen('board');
+    };
+    if (gameOptions.player2ControlType !== PlayerControlType.ONLINE && gameController?.gamePhase === GamePhase.PLAYING && gameController.turnCount > 0) {
+      openConfirmationModal({title: 'Leave this game?', message: 'Leave the current board to play online?',
+        confirmButtonText: 'Play online', onConfirmAction: enter});
+    } else enter();
+  }
 
   const handleBrowseGamesClick = useCallback(async () => {
     if (!loggedInUser) {
@@ -790,7 +807,7 @@ const AppContent: React.FC = () => {
 
   const showMainGameControls = currentDisplayState.gamePhase === GamePhase.PLAYING && !currentDisplayState.isReplayActive && !needsLoginPromptForOnlinePlay && !isInWaitingRoom;
   const showFinishedReplayControls = currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimestamp !== null;
-  const showChat = gameOptions.player2ControlType === PlayerControlType.ONLINE && !!onlineGameSessionId && !isInWaitingRoom && !isFullScreen && !currentDisplayState.isReplayActive;
+  const showChat = gameOptions.player2ControlType === PlayerControlType.ONLINE && !!onlineGameSessionId && !isInWaitingRoom && !currentDisplayState.isReplayActive;
   const showGameArea = !needsLoginPromptForOnlinePlay;
 
   const boardDisabledConditions = {
@@ -823,14 +840,20 @@ const AppContent: React.FC = () => {
     );
 
   return (
-    <div className={`hex-app-shell ${menuScreen === 'board' ? 'show-board' : 'show-menu'} ${menuScreen === 'menu' ? 'menu-only' : ''} min-h-screen flex flex-col items-center justify-center bg-theme-bg-light dark:bg-theme-bg-dark transition-all duration-300 ${isFullScreen ? 'p-0' : 'p-2 sm:p-4'}`}>
+    <div onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+      onDrop={e => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        void importReplay(e.dataTransfer.files[0], true);
+      }} className={`hex-app-shell ${menuScreen === 'board' ? 'show-board' : 'show-menu'} ${menuScreen === 'menu' ? 'menu-only' : ''} min-h-screen flex flex-col items-center justify-center bg-theme-bg-light dark:bg-theme-bg-dark transition-all duration-300 ${isFullScreen ? 'p-0' : 'p-2 sm:p-4'}`}>
+      {replayError && <p role="alert" className="fixed top-2 left-2 z-50 rounded bg-white p-3 text-red-800">{replayError}</p>}
       {!isFullScreen && <div className="hex-stage">
         <aside className="hex-home" aria-label="Hex menu">
           <div className="native-player-name">{gameOptions.player1Profile.name}</div>
           <div className="hex-home-intro"><span className="hex-home-rule" />HEX<span className="hex-home-subtitle">THE CONNECTION GAME</span></div>
           <HexWheel actions={[
             { key: 'settings', label: 'Settings', onClick: openSettingsModal },
-            { key: 'online', label: 'Online', onClick: openSettingsModal },
+            { key: 'online', label: 'Online', onClick: openOnlineSection },
             { key: 'replay', label: 'Replay', onClick: showReplays },
             { key: 'help', label: 'Help', onClick: () => setIsHelpModalOpen(true) },
             { key: 'account', label: 'Account', onClick: () => setRecordsOpen(true) },
@@ -960,7 +983,7 @@ const AppContent: React.FC = () => {
               <label>Import replay <input aria-label="Import replay" type="file" accept=".rhex,.json,application/json" onChange={e => {
                 void importReplay(e.target.files?.[0]); e.target.value = '';
               }} /></label>
-              {replayError && <p role="alert">{replayError}</p>}
+
               <ReplayHistoryList
                 onExport={exportReplay}
                 completedGames={completedGames}

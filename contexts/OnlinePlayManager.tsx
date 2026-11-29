@@ -335,6 +335,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         switch (event.type) {
           case 'MSG': _handleChatMessageEvent(event, currentPlayersForEventContext); break;
           case 'OPTIONS':
+            systemMessageTextFromSpecificEvent = event.data || `${eventPlayerName} updated the game rules.`;
             if (isInWaitingRoom) {
                 setWaitingRoomData(prev => {
                     if (!prev && !onlineGameSessionId) return null;
@@ -561,9 +562,12 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         setRematchOfferState(RematchOfferState.IDLE); setOpponentRematchOfferDetails(null);
         const gameStartOptions = successResponse.gameOptions || waitingRoomData?.gameOptions;
         startGameFromGameSession(gameStartOptions || undefined);
-        const startMsg = "Game is starting!";
-        setOnlineGameStatusMessage(startMsg);
-        addSystemChatMessage(startMsg); 
+        if (successResponse.gameData?.board && /[12]/.test(successResponse.gameData.board)) {
+          gameController.reinitializeFromOnlineState(successResponse.gameData.board, currentPlayersForEventContext,
+            successResponse.sessionInfo, successResponse.gameData.moves);
+        }
+        setOnlineGameStatusMessage("");
+        addSystemChatMessage("Game started.");
       } else if ((successResponse.sessionInfo?.status === 'FINISHED' || successResponse.playerList?.some(player => player.stat === PlayerStat.WIN)) && gameController?.gamePhase !== GamePhase.GAME_OVER) {
         const finishMsg = "Game session has finished.";
         setOnlineGameStatusMessage(finishMsg);
@@ -837,7 +841,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     }
   }, [loggedInUser]);
 
-  const joinLobbyGame = useCallback(async (session: LobbyGameSession) => {
+  const joinLobbyGame = useCallback(async (session: Pick<LobbyGameSession, 'sid' | 'server'> & Partial<LobbyGameSession>) => {
     if (!loggedInUser || !gameController) {
       setOnlineGameStatusMessage("Login required to join."); return;
     }
@@ -847,19 +851,17 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     setIsOnlineActionLoading(true);
     setOnlineGameStatusMessage(`Connecting to game: ${session.sid}...`);
     try {
-      setOnlineGameSessionId(session.sid);
-      setOnlineGameServer(session.server);
       gameController.setOnlineGameSession(session.sid, session.server);
 
       const joinResponse = await gameController.onlineOpponent!.sendCommand(null, loggedInUser, {
-        fromLobby: 'true',
-        lobbyOwnerName: session.members.find(member => member.uid === session.ownerUid)?.name || 'Host',
-        lobbyHostUid: session.ownerUid,
+        fromLobby: session.members ? 'true' : 'false',
+        lobbyOwnerName: session.members?.find(member => member.uid === session.ownerUid)?.name || 'Host',
+        lobbyHostUid: session.ownerUid || '',
       });
       if (joinResponse.error) throw new Error(`Failed to enter game session: ${(joinResponse as IgUserRegistrationError).message}`);
       processEventsFromResponse(joinResponse, session.sid);
 
-      const occupiedPlaces = new Set(session.members.map(member => member.place));
+      const occupiedPlaces = new Set((joinResponse as IgCommandHandlerSuccessResponse).playerList?.map(member => member.place));
       const availablePlace: '1' | '2' = occupiedPlaces.has('1') ? '2' : '1';
       const placeResponse = await gameController.onlineOpponent!.sendCommand('PLACE', loggedInUser, {
         place: availablePlace,
@@ -867,6 +869,8 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       if (placeResponse.error) throw new Error(`Failed to take player seat: ${(placeResponse as IgUserRegistrationError).message}`);
       processEventsFromResponse(placeResponse, session.sid);
 
+      setOnlineGameSessionId(session.sid);
+      setOnlineGameServer(session.server);
       const joinSuccess = placeResponse as IgCommandHandlerSuccessResponse;
       setWaitingRoomData({
         sessionInfo: joinSuccess.sessionInfo || null,
@@ -883,6 +887,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     } catch (err: any) {
       setOnlineGameStatusMessage(`Error joining lobby game: ${err.message}`);
       _resetLocalOnlineState();
+      setLobbyError(err.message);
     } finally {
       setIsOnlineActionLoading(false);
     }
@@ -966,8 +971,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
   }, [loggedInUser, onlineGameSessionId, gameController, waitingRoomData, processEventsFromResponse]);
 
   const updateWaitingRoomGameSetup = useCallback(async (newSetupParams: WaitingRoomGameSetupParams) => {
-    if (!loggedInUser || !onlineGameSessionId || !gameController?.onlineOpponent || !waitingRoomData || !waitingRoomData.isCurrentUserHost) {
-      if (DEBUG && waitingRoomData && !waitingRoomData.isCurrentUserHost) console.warn("OnlinePlayManager: Attempted to update game setup by non-host.");
+    if (!loggedInUser || !onlineGameSessionId || !gameController?.onlineOpponent || !waitingRoomData) {
       return;
     }
     setIsOnlineActionLoading(true);
@@ -987,14 +991,14 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       } else {
         processEventsFromResponse(response, onlineGameSessionId);
         setWaitingRoomData(prev => prev ? { ...prev, isLoading: false } : null);
-        addSystemChatMessage(`Game settings updated by host.`, Math.floor(Date.now()/1000));
+
       }
     } catch (err: any) {
       setWaitingRoomData(prev => prev ? { ...prev, error: (err as Error).message, isLoading: false } : null);
     } finally {
       setIsOnlineActionLoading(false);
     }
-  }, [loggedInUser, onlineGameSessionId, gameController, waitingRoomData, processEventsFromResponse, addSystemChatMessage]);
+  }, [loggedInUser, onlineGameSessionId, gameController, waitingRoomData, processEventsFromResponse]);
 
   const signalReadyToStart = useCallback(async () => {
     if (!loggedInUser || !onlineGameSessionId || !gameController?.onlineOpponent || !waitingRoomData) {
@@ -1011,12 +1015,17 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     setIsOnlineActionLoading(true);
     setOnlineGameStatusMessage("Signaling ready to start...");
     try {
-      const response = await gameController.onlineOpponent.sendCommand('START', loggedInUser, { lasteid: gameController.onlineOpponent.lastEventId });
+      const response = await gameController.onlineOpponent.sendCommand('START', loggedInUser, {
+        lasteid: gameController.onlineOpponent.lastEventId,
+        ...(waitingRoomData.gameOptions?.rulesRevision != null ? { rulesRevision: String(waitingRoomData.gameOptions.rulesRevision) } : {}),
+      });
       if (response.error) {
         setOnlineGameStatusMessage(`Error signaling ready: ${(response as IgUserRegistrationError).message}`);
       } else {
         processEventsFromResponse(response, onlineGameSessionId);
-        setOnlineGameStatusMessage("Ready signal sent. Waiting for server...");
+        if ((response as IgCommandHandlerSuccessResponse).sessionInfo?.status === 'INIT') {
+          setOnlineGameStatusMessage("Ready. Waiting for your opponent.");
+        }
       }
     } catch (err: any) {
       setOnlineGameStatusMessage(`Exception signaling ready: ${err.message}`);
@@ -1276,7 +1285,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
       }
       if (pollInFlightRef.current) return;
       pollInFlightRef.current = true;
-      lastPollStartedAtRef.current = Date.now();
+      lastPollStartedAtRef.current = performance.now();
 
       try {
         const response = await gameController.onlineOpponent.sendCommand('REFRESH', loggedInUser, {
@@ -1375,7 +1384,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
 
     const runPoll = async () => {
       const remainingDelay = nextPollDelayMs(
-        Date.now(),
+        performance.now(),
         lastPollStartedAtRef.current,
         pollInterval,
       );

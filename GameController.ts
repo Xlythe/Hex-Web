@@ -275,6 +275,13 @@ export class GameController {
       this.playerAgent2.profile.name = AI_NAME;
       if (this.onlineOpponent) this.onlineOpponent = null; // Ensure onlineOpponent is null if AI
     } else if (this.options.player2ControlType === PlayerControlType.ONLINE) {
+      const localSeat = this.onlineLocalSeat ?? Player.ONE;
+      const localColor = serverConfirmedOptions?.[`color${localSeat}`];
+      const remoteColor = serverConfirmedOptions?.[`color${3 - localSeat}`];
+      if (localColor && remoteColor && localColor !== remoteColor) {
+        this.playerAgent1.updateProfile(this.playerAgent1.profile.name, localColor);
+        this.playerAgent2.updateProfile(this.playerAgent2.profile.name, remoteColor);
+      }
       this.onlineOpponent = this.onlineOpponent || new OnlinePlayer(ONLINE_OPPONENT_NAME);
       // The onlineOpponent's name might be updated by server info later
       this.playerAgent2.profile.name = this.onlineOpponent.getName();

@@ -40,3 +40,15 @@ test('a played win highlights only the minimum chain and exports the same finish
   expect(replay.result).toEqual({ winner: 1, reason: 'connection' });
   expect(replay.moveList.moveList).toHaveLength(7);
 });
+
+test('dropping an Android replay on the home screen plays the first stone', async ({page}) => {
+  await page.goto('/');
+  const transfer = await page.evaluateHandle(text => {
+    const data = new DataTransfer();
+    data.items.add(new File([text], 'match.rhex'));
+    return data;
+  }, await readFile(resolve('testdata/android-game.rhex'), 'utf8'));
+  await page.dispatchEvent('.hex-app-shell', 'drop', {dataTransfer: transfer});
+  await expect(page.getByRole('button', {name: /Cell .* Player 1 Piece/}).first()).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Open Chat'})).toHaveCount(0);
+});

@@ -40,10 +40,8 @@ export class AiPlayerTree {
       const center = Math.floor(size / 2);
       return center * size + center;
     }
-    const ownWin = immediateWin(position, size, player);
-    if (ownWin >= 0) return ownWin;
-    const block = immediateWin(position, size, 3 - player);
-    if (block >= 0) return block;
+    const forced = winningMove(position, size, player, allowSwap);
+    if (forced >= 0) return forced;
 
     const priority = priorities(position, size, player);
     const order = orderedMoves(position, priority, allowSwap);
@@ -130,13 +128,62 @@ function rollout(board: Int8Array, size: number, turn: number, priority: Float64
   return connected(board, size, Player.ONE) ? Player.ONE : Player.TWO;
 }
 
-function immediateWin(board: Int8Array, size: number, player: number): number {
+/** The same bounded tactical search as the Android bots, in column-major order. */
+export function winningMove(board: Int8Array, size: number, player: number, canSwap: boolean): number {
+  const empty = board.reduce((count, cell) => count + Number(cell === 0), 0);
+  const stones = board.reduce((count, cell) => count + Number(cell === player), 0);
+  if (canSwap || empty === board.length) return -1;
+  let block = -1;
+  for (let cell = 0; cell < board.length; cell++) {
+    if (board[cell]) continue;
+    board[cell] = player;
+    const won = stones >= size - 1 && connected(board, size, player);
+    board[cell] = 3 - player;
+    if (board.length - empty - stones >= size - 1 && connected(board, size, 3 - player)) block = cell;
+    board[cell] = 0;
+    if (won) return cell;
+  }
+  if (block >= 0) return block;
+  if (empty <= 8) {
+    const cache = new Map<string,number>();
+    const search = (side: number, remaining: number): number => {
+      const key = board.join('');
+      const known = cache.get(key);
+      if (known !== undefined) return known;
+      let best = -board.length;
+      for (let i = 0; i < board.length; i++) {
+        if (board[i]) continue;
+        board[i] = side;
+        const score = connected(board, size, side) ? remaining : -search(3-side, remaining-1);
+        board[i] = 0;
+        best = Math.max(best, score);
+        if (best === remaining) break;
+      }
+      cache.set(key, best);
+      return best;
+    };
+    let best = 0, move = -1;
+    for (let i = 0; i < board.length; i++) {
+      if (board[i]) continue;
+      board[i] = player;
+      const score = -search(3-player, empty-1);
+      board[i] = 0;
+      if (score > best) { best = score; move = i; }
+    }
+    return move;
+  }
+  if (stones < size - 2) return -1;
+  const edges = distances(board, size, player);
+  if (edges.best !== 2) return -1;
   for (let i = 0; i < board.length; i++) {
-    if (board[i] !== 0) continue;
+    if (board[i] || edges.start[i] + edges.end[i] - 1 !== 2) continue;
     board[i] = player;
-    const won = connected(board, size, player);
+    const after = distances(board, size, player);
     board[i] = 0;
-    if (won) return i;
+    let replies = 0;
+    for (let j = 0; j < board.length; j++) {
+      if (j !== i && board[j] === 0 && after.start[j] === 1 && after.end[j] === 1 && ++replies === 2) return i;
+    }
   }
   return -1;
 }
