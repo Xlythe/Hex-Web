@@ -1,3 +1,4 @@
+import { screenshotPixels } from './screenshotPixels';
 import { expect, Page, test } from '@playwright/test';
 
 const screenshot = async (page: Page, name: string) => {
@@ -49,24 +50,28 @@ const openSettings = async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Game Settings' })).toBeVisible();
 };
 
-const configureOnlinePlay = async (page: Page) => {
+const chooseOpponent = async (page: Page, type: 'human' | 'online') => {
   await openSettings(page);
   const profilesSection = page.getByRole('button', { name: /Player Profiles/ });
   if ((await profilesSection.getAttribute('aria-expanded')) !== 'true') {
     await profilesSection.click();
   }
-  await page.locator('input[name="player2ControlType"][value="online"]').check();
+  await page.locator(`input[name="player2ControlType"][value="${type}"]`).check();
   await page.getByRole('button', { name: 'Apply Settings' }).click();
+};
+
+const configureOnlinePlay = async (page: Page) => {
+  await chooseOpponent(page, 'online');
   await expect(
     page.getByRole('heading', { name: 'Online Play Requires Login' }),
   ).toBeVisible();
 };
 
-const createAccount = async (page: Page) => {
+const createAccount = async (page: Page, nickname = 'VisualTester') => {
   await page.getByRole('button', { name: 'Sign Up' }).click();
-  await page.getByLabel(/Nickname/).fill('VisualTester');
+  await page.getByLabel(/Nickname/).fill(nickname);
   await page.getByLabel(/^Password/).fill('correct horse battery staple');
-  await page.getByLabel(/Email/).fill('visual@example.com');
+  await page.getByLabel(/Email/).fill(`${nickname}@example.com`);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Sign Up', exact: true })
@@ -107,6 +112,17 @@ test('local game page', async ({ page }, testInfo) => {
   expect(ribbon.y + ribbon.height).toBeLessThan(board.y + board.height);
 });
 
+test('local Player 2 turn after the opening move', async ({ page }) => {
+  await chooseOpponent(page, 'human');
+  await page.getByRole('button', {name: 'Cell R5C5 Empty', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Cell R5C5 Player 1 Piece', exact: true})).toBeVisible();
+  await expect(page.locator('.hex-turn-name')).toHaveText('Player 2');
+  await expect(page.locator('.hex-turn-banner strong')).toHaveText('Your turn');
+  await expect(page.locator('.board-side-ribbon')).toHaveCSS('background-color', 'rgb(75, 165, 226)');
+  await page.mouse.move(1, 1);
+  await screenshot(page, 'local-player-two-turn');
+});
+
 test('Android inspired wheel opens its menu destinations', async ({ page }) => {
   await page.locator('.hex-wheel-help').click();
   await expect(page.getByRole('heading', { name: 'Game Rules' })).toBeVisible();
@@ -128,13 +144,7 @@ test('wheel edge blends the Online band directly into its shadow', async ({ page
       const point = new DOMPoint(-38, -129.904).matrixTransform((el as SVGGElement).getScreenCTM()!);
       return { x: Math.floor(point.x) - 4, y: Math.floor(point.y) - 4, width: 8, height: 8 };
     });
-    const png = await page.screenshot({ clip, scale: 'css', animations: 'disabled' });
-    const pixels = await page.evaluate(async data => {
-      const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob());
-      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
-      ctx.drawImage(bitmap, 0, 0);
-      return Array.from(ctx.getImageData(0, 0, bitmap.width, bitmap.height).data);
-    }, png.toString('base64'));
+    const pixels = await screenshotPixels(page, clip);
     const reds = pixels.filter((_, i) => i % 4 === 0);
     // A pale underlayer raises red above the band's red at partially covered pixels.
     expect(Math.max(...reds)).toBeLessThanOrEqual(red + 2);
@@ -264,6 +274,13 @@ test('settings page', async ({ page }) => {
   await screenshot(page, 'settings');
   await scrollDialogToBottom(page);
   await screenshot(page, 'settings-bottom');
+  const off = page.getByRole('radio', {name: 'Off', exact: true});
+  await off.check();
+  await off.press('ArrowRight');
+  const perTurn = page.getByRole('radio', {name: 'Per Turn', exact: true});
+  await expect(perTurn).toBeChecked();
+  await expect(perTurn.locator('..')).toHaveCSS('outline-style', 'solid');
+  await expect(perTurn).toHaveCSS('opacity', '0');
 });
 
 test('new-game confirmation page', async ({ page }) => {
@@ -278,6 +295,11 @@ test('online login-required, login, and signup pages', async ({ page }) => {
   const back = page.getByRole('button', { name: 'Back to main menu' });
   await expect(back).toHaveText('');
   await screenshot(page, 'online-login-required');
+  if (page.viewportSize()!.width > 1024) {
+    const frame = (await page.locator('.hex-game-card').boundingBox())!;
+    const title = (await page.getByRole('heading', {name: 'Hex', exact: true}).boundingBox())!;
+    expect(title.y - frame.y).toBeGreaterThanOrEqual(11);
+  }
   await back.click();
   await page.locator('.hex-wheel-online').click();
   await expect(page.getByRole('heading', {name: 'Online Play Requires Login'})).toBeVisible();
@@ -324,6 +346,26 @@ test('create-game and waiting-room pages', async ({ page }) => {
   await expect(page.getByText(/Waiting Room: Game created/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Chat' })).toHaveCount(1);
   await screenshot(page, 'waiting-room');
+  const boardLabel = page.locator('label[for=boardSize]');
+  const colorLabel = page.locator('legend').filter({hasText: 'Your color'});
+  await expect(colorLabel).toHaveCSS('font-size', await boardLabel.evaluate(el => getComputedStyle(el).fontSize));
+  const picker = (await page.getByRole('radiogroup', {name: 'Color picker'}).boundingBox())!;
+  expect((await boardLabel.boundingBox())!.y - picker.y - picker.height).toBeGreaterThanOrEqual(16);
+
+  const selected = page.getByRole('radio', {checked: true});
+  await selected.scrollIntoViewIfNeeded();
+  const swatch = (await selected.boundingBox())!;
+  const width = Math.round(swatch.width);
+  const row = await screenshotPixels(page, {x: Math.round(swatch.x), y: Math.floor(swatch.y + swatch.height / 2), width, height: 1});
+  const center = Math.floor(width / 2);
+  const fill = row.slice(center * 4, center * 4 + 3);
+  const outline = fill.map(channel => Math.round(channel * .55));
+  const isOutline = (x: number) => outline.every((channel, i) => Math.abs(row[x * 4 + i] - channel) <= 2);
+  const edges = Array.from({length: width}, (_, x) => x).filter(isOutline);
+  const left = edges.filter(x => x < center).length;
+  const right = edges.length - left;
+  expect(Math.min(left, right)).toBeGreaterThan(0);
+  expect(Math.abs(left - right)).toBeLessThanOrEqual(1); // Subpixel positioning can round a sloping edge.
 });
 
 test('online game and chat pages', async ({ page }) => {
@@ -439,13 +481,66 @@ test('home menu wheel hover and records dismissal', async ({page, isMobile}) => 
 test('tile hover previews a move and paused music has a visible state', async ({page, isMobile}) => {
   const tile = page.getByRole('button', {name: 'Cell R1C1 Empty'});
   if (!isMobile) {
-    const idle = await tile.evaluate(el => getComputedStyle(el).backgroundColor);
+    const face = tile.locator('polygon');
+    const idle = await face.evaluate(el => getComputedStyle(el).fill);
     await tile.hover();
-    await expect(tile).not.toHaveCSS('background-color', idle);
+    await expect(face).not.toHaveCSS('fill', idle);
   }
   const music = page.locator('.game-music');
   if (await music.getAttribute('aria-pressed') === 'false') await music.click();
   await music.click();
   await expect(music).toHaveText('Music off');
   await expect(music).toHaveAttribute('aria-pressed', 'false');
+});
+
+test.describe('two online clients', () => {
+  // These named accounts and golden images belong to a fresh local mirror.
+  const mirror = process.env.VITE_IGGC_API_BASE_URL;
+  test.skip(process.env.VITE_USE_REAL_API !== 'true' || !mirror || !['localhost', '127.0.0.1'].includes(new URL(mirror).hostname));
+
+  test('Player 2 turn from both seats', async ({ page: host, browser, baseURL, viewport, isMobile, hasTouch, deviceScaleFactor }, testInfo) => {
+    test.setTimeout(90000);
+    const guest = await browser.newPage({baseURL, viewport: viewport ?? undefined, isMobile, hasTouch, deviceScaleFactor});
+    const names = testInfo.project.name === 'chrome' ? ['Rowan', 'Sky']
+      : testInfo.project.name === 'phone-portrait' ? ['Morgan', 'Alex'] : ['Ash', 'River'];
+    try {
+      await guest.goto('/');
+      await guest.getByRole('button', {name: 'Play', exact: true}).click();
+      await Promise.all([configureOnlinePlay(host), configureOnlinePlay(guest)]);
+      await Promise.all([createAccount(host, names[0]), createAccount(guest, names[1])]);
+      await host.getByRole('button', {name: 'Create Game'}).click();
+      await host.getByTestId('is-hidden-checkbox').check();
+      await host.getByRole('checkbox', {name: 'Rated game'}).uncheck();
+      await host.getByTestId('submit-create-game-button').click();
+      await guest.getByRole('button', {name: 'Browse Games'}).click();
+      await guest.getByLabel('Room code').fill(await host.getByLabel('Room code').inputValue());
+      await guest.getByRole('button', {name: 'Join by code'}).click();
+      await host.getByRole('button', {name: 'Ready Up'}).click();
+      await guest.getByRole('button', {name: 'Ready Up'}).click();
+      await host.getByRole('button', {name: 'Cell R5C5 Empty', exact: true}).click();
+
+      for (const client of [guest, host]) {
+        await expect(client.getByRole('button', {name: 'Cell R5C5 Player 1 Piece', exact: true})).toBeVisible();
+        await expect(client.locator('.hex-turn-name')).toHaveText(names[1]);
+        await expect(client.locator('.board-side-ribbon')).toHaveCSS('background-color', 'rgb(75, 165, 226)');
+        await expect(client.getByRole('timer')).toHaveAccessibleName('Time left for ' + names[1]);
+        await expect(client.locator('.hex-turn-banner strong')).toHaveText(client === guest ? 'Your turn' : "Opponent's turn");
+        await expect(client.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
+        await expect(client.locator('.board-side-ribbon')).toBeVisible();
+        await expect(client.getByText("It's your turn!", {exact: true})).toHaveCount(0);
+        await client.mouse.move(1, 1);
+        await screenshot(client, client === guest ? 'online-player-two-turn' : 'online-opponent-turn');
+        if (testInfo.project.name === 'phone-landscape') {
+          await expect(client.getByRole('button', {name: 'Exit', exact: true})).toBeInViewport({ratio: 1});
+          const lastCell = await client.getByRole('grid').getByRole('button').last().boundingBox();
+          expect(lastCell!.y + lastCell!.height).toBeLessThanOrEqual(client.viewportSize()!.height);
+        }
+      }
+      const reply = guest.getByRole('button', {name: 'Cell R6C5 Empty', exact: true});
+      await reply.click();
+      await expect(host.getByRole('button', {name: 'Cell R6C5 Player 2 Piece', exact: true})).toBeVisible();
+    } finally {
+      await guest.close();
+    }
+  });
 });

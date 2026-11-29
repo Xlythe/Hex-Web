@@ -111,7 +111,7 @@ const Cell: React.FC<CellProps> = ({
 
 
   if (value === Player.ONE) {
-    cellStyle.backgroundColor = player1Color; 
+    cellStyle.color = player1Color;
     if (winningPlayer === Player.ONE) { 
       cellStyle.opacity = isInWinningPath ? 1 : 0.7; 
       if (isInWinningPath) {
@@ -127,7 +127,7 @@ const Cell: React.FC<CellProps> = ({
       cellClasses += ' cursor-default';
     }
   } else if (value === Player.TWO) {
-    cellStyle.backgroundColor = player2Color; 
+    cellStyle.color = player2Color;
     if (winningPlayer === Player.TWO) { 
       cellStyle.opacity = isInWinningPath ? 1 : 0.7; 
       if (isInWinningPath) {
@@ -143,7 +143,7 @@ const Cell: React.FC<CellProps> = ({
       cellClasses += ' cursor-default';
     }
   } else { // Empty cell
-    cellClasses += ' hex-cell--empty bg-gray-200 dark:bg-theme-card-bg-dark';
+    cellClasses += ' hex-cell--empty';
     // An empty cell is interactive if:
     // 1. It's not fundamentally disabled (baseDisabled from parent is false).
     // 2. The game is not over (winningPlayer is null).
@@ -187,6 +187,9 @@ const Cell: React.FC<CellProps> = ({
       style={cellStyle}
       aria-label={`Cell R${rowIndex + 1}C${colIndex + 1} ${value ? (value === Player.ONE ? 'Player 1 Piece' : 'Player 2 Piece') : (isPotentiallySwappableCell ? 'Swappable by current player' : 'Empty')}`}
     >
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="hex-cell-face">
+        <polygon points="50,9 91,29.5 91,70.5 50,91 9,70.5 9,29.5" />
+      </svg>
     </button>
   );
 };

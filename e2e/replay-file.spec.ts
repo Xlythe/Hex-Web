@@ -64,21 +64,22 @@ test('swap changes each player’s edges and preserves the opening stone on scre
   const tile = (cell: string, owner: string) =>
     page.getByRole('button', {name: 'Cell ' + cell + ' ' + owner});
   const banner = page.locator('.hex-turn-banner');
+  const ribbon = page.locator('.hex-turn-banner[data-side="1"], .board-side-ribbon:visible');
   const starter = await banner.locator('span').innerText();
-  const firstColor = await banner.evaluate(el => getComputedStyle(el).backgroundColor);
+  const firstColor = await ribbon.evaluate(el => getComputedStyle(el).backgroundColor);
   await tile('R1C2', 'Empty').click();
-  const secondColor = await banner.evaluate(el => getComputedStyle(el).backgroundColor);
+  const secondColor = await ribbon.evaluate(el => getComputedStyle(el).backgroundColor);
   const responder = await banner.locator('span').innerText();
   await tile('R1C2', 'Player 1 Piece').click();
   await expect(banner).toContainText(starter);
-  await expect(banner).toHaveCSS('background-color', secondColor);
-  await expect(tile('R1C2', 'Player 1 Piece')).toHaveCSS('background-color', firstColor);
+  await expect(ribbon).toHaveCSS('background-color', secondColor);
+  await expect(tile('R1C2', 'Player 1 Piece').locator('polygon')).toHaveCSS('fill', firstColor);
   for (const cell of ['R1C1', 'R2C2', 'R2C1', 'R3C3', 'R3C1']) {
     await tile(cell, 'Empty').click();
     if (cell === 'R1C1') {
       await expect(banner).toContainText(responder);
-      await expect(banner).toHaveCSS('background-color', firstColor);
-      await expect(tile(cell, 'Player 2 Piece')).toHaveCSS('background-color', secondColor);
+      await expect(ribbon).toHaveCSS('background-color', firstColor);
+      await expect(tile(cell, 'Player 2 Piece').locator('polygon')).toHaveCSS('fill', secondColor);
     }
   }
   await expect(page.getByText(starter + ' Wins!', {exact: false})).toBeVisible();

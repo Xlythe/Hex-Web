@@ -235,10 +235,9 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                         <fieldset className={fieldsetClasses}>
                             <legend className="sr-only">Timer Mode</legend>
                             {(['off', 'perTurn', 'perGame'] as TimerMode[]).map(mode => (
-                            <label key={mode} className={`flex items-center space-x-2 ${isPlayer2Online && mode === 'perTurn' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <label key={mode}>
                                 <input
                                 type="radio" name="timerMode" value={mode} checked={settingsTimerMode === mode} onChange={onTimerModeChange}
-                                className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark"
                                 disabled={isPlayer2Online && mode === 'perTurn'} 
                                 />
                                 <span className="capitalize text-sm">{mode === 'perTurn' ? 'Per Turn' : mode === 'perGame' ? 'Per Game' : 'Off'}</span>
@@ -334,10 +333,9 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                     <legend className={`${labelBaseClasses} mb-1`}>Control</legend>
                                     <div className="settings-choices">
                                         {(Object.values(PlayerControlType) as PlayerControlType[]).map(type => (
-                                            <label key={type} className="flex items-center space-x-1 cursor-pointer">
+                                            <label key={type}>
                                                 <input type="radio" name="player2ControlType" value={type} checked={player2ControlType === type}
-                                                    onChange={(e) => onPlayer2ControlTypeChange(e.target.value as PlayerControlType)}
-                                                    className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark" />
+                                                    onChange={(e) => onPlayer2ControlTypeChange(e.target.value as PlayerControlType)} />
                                                 <span className="text-sm capitalize">{type}</span>
                                             </label>
                                         ))}
@@ -362,8 +360,8 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                         <legend className={`${labelBaseClasses} mb-1`}>AI Difficulty</legend>
                                         <div className="settings-choices">
                                             {(Object.values(AiDifficulty) as AiDifficulty[]).map(level => (
-                                                <label key={level} className="flex items-center space-x-1 cursor-pointer">
-                                                    <input type="radio" name="aiDifficulty" value={level} checked={aiDifficulty === level} onChange={onAiDifficultyChange} className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark" />
+                                                <label key={level}>
+                                                    <input type="radio" name="aiDifficulty" value={level} checked={aiDifficulty === level} onChange={onAiDifficultyChange} />
                                                     <span className="text-sm capitalize">{level}</span>
                                                 </label>
                                             ))}
@@ -392,8 +390,8 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                         <fieldset className={fieldsetClasses}>
                         <legend className="sr-only">Theme Mode</legend> 
                         {(['light', 'dark', 'system'] as ThemeMode[]).map(mode => (
-                            <label key={mode} className="flex items-center space-x-2 cursor-pointer">
-                            <input type="radio" name="theme" value={mode} checked={currentThemeMode === mode} onChange={onThemeChange} className="form-radio h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark" />
+                            <label key={mode}>
+                            <input type="radio" name="theme" value={mode} checked={currentThemeMode === mode} onChange={onThemeChange} />
                             <span className="capitalize text-sm">{mode}</span>
                             </label>
                         ))}

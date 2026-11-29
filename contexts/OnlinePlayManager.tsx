@@ -1364,15 +1364,6 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
             setOnlineGameStatusMessage("Game has finished.");
           }
 
-          if (!isInWaitingRoom && successResponse.memberInfo?.active === '1' &&
-              successResponse.sessionInfo?.status === 'ACTIVE' &&
-              undoRequestState === UndoRequestState.IDLE && rematchOfferState === RematchOfferState.IDLE &&
-              currentDisplayState.gamePhase === GamePhase.PLAYING && currentDisplayState.isOnlineOpponent &&
-              gameController?.currentPlayerId === gameController?.getEffectiveLocalPlayerSide()) {
-            if (!onlineGameStatusMessage || onlineGameStatusMessage.startsWith("Server:") || onlineGameStatusMessage === "Game state updated after undo.") {
-               setOnlineGameStatusMessage("It's your turn!");
-            }
-          }
         }
       } catch (err: any) {
         console.error("OnlinePlayManager: Polling exception:", err);
@@ -1419,10 +1410,8 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     loggedInUser, onlineGameSessionId, onlineGameServer, gameController,
     processEventsFromResponse, leaveOnlineGame, isOnlineActionLoading,
     isInWaitingRoom,
-    currentDisplayState.gamePhase, currentDisplayState.isOnlineOpponent,
-    startGameFromGameSession,
     undoRequestState, isAwaitingUndoBoardReset,
-    rematchOfferState, addSystemChatMessage
+    rematchOfferState
   ]);
 
   const contextValue = useMemo<OnlinePlayContextType>(() => ({

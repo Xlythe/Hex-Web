@@ -1,3 +1,4 @@
+import { screenshotPixels } from './screenshotPixels';
 import { expect, test } from '@playwright/test';
 
 function luminance(rgb: string): number {
@@ -44,11 +45,17 @@ for (const theme of ['light', 'dark']) {
     await expect(clock).toHaveText(/^Time left\d+:\d{2}$/);
     await expect(page.getByRole('timer')).toHaveCount(1);
     const ribbon = board.locator('.hex-turn-banner');
-    const background = luminance(await ribbon.evaluate(el => getComputedStyle(el).backgroundColor));
-    const ink = luminance(await clock.evaluate(el => getComputedStyle(el).color));
-    expect((Math.max(ink, background) + .05) / (Math.min(ink, background) + .05)).toBeGreaterThanOrEqual(4.5);
+    await expect(ribbon.locator('strong')).toHaveCSS('text-align', 'left');
+    await expect(activePlayer).toHaveCSS('text-shadow', 'none');
+    await expect(clock).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(activePlayer).toHaveCSS('color', 'rgb(255, 255, 255)');
     const box = (await clock.boundingBox())!;
     const stripe = (await ribbon.boundingBox())!;
+    // Read the painted ends of the ribbon, including the shading behind each label.
+    for (const x of [stripe.x + 2, stripe.x + stripe.width - 3]) {
+      const pixel = await screenshotPixels(page, {x: Math.floor(x), y: Math.floor(stripe.y + stripe.height / 2), width: 1, height: 1});
+      expect(1.05 / (luminance(pixel.slice(0, 3).join(' ')) + .05)).toBeGreaterThanOrEqual(4.5);
+    }
     expect(box.x).toBeGreaterThan(stripe.x + stripe.width / 2);
     expect(box.y).toBeGreaterThanOrEqual(stripe.y);
     expect(box.y + box.height).toBeLessThanOrEqual(stripe.y + stripe.height);

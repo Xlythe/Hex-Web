@@ -303,8 +303,8 @@ const WaitingRoomScreen: React.FC = () => {
 
       <div className="room-settings-sheet waiting-settings">
         <h3 className="text-lg font-semibold mb-3">Game Settings</h3>
-        {canEditRules && <fieldset disabled={!canInteractGlobally}>
-          <legend>Your color</legend>
+        {canEditRules && <fieldset className="mb-5" disabled={!canInteractGlobally}>
+          <legend className={`${labelBaseClasses} mb-2`}>Your color</legend>
           <ColorPicker availableColors={[...COLOR_PALETTE]} selectedColor={getPlayerHexColor(currentUserPlayerPlace!)}
             disabledColor={hasOpponent ? getPlayerHexColor(otherSeat) : null}
             onColorSelect={color => updateWaitingRoomGameSetup({color})} />

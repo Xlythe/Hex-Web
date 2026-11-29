@@ -64,11 +64,11 @@ test('two real clients can join, start, move, and chat', async ({ browser }) => 
   await guest.getByRole('button', {name: 'Cell R1C1 Player 1 Piece'}).click();
   for (const page of [host, guest]) {
     await expect(page.locator('.hex-turn-name')).toHaveText(hostName);
-    await expect(page.locator('.hex-turn-banner')).toHaveCSS('background-color', 'rgb(147, 181, 61)');
+    await expect(page.locator('.board-side-ribbon')).toHaveCSS('background-color', 'rgb(147, 181, 61)');
   }
   await host.getByRole('button', {name: 'Cell R1C2 Empty'}).click();
   for (const page of [host, guest]) {
-    await expect(page.getByRole('button', {name: 'Cell R1C2 Player 2 Piece'})).toHaveCSS('background-color', 'rgb(147, 181, 61)', {timeout: 5000});
+    await expect(page.getByRole('button', {name: 'Cell R1C2 Player 2 Piece'}).locator('polygon')).toHaveCSS('fill', 'rgb(147, 181, 61)', {timeout: 5000});
   }
   await guest.getByRole('button', { name: 'Open Chat' }).click();
   await guest.getByPlaceholder(/message/i).fill('hello from guest');
@@ -108,8 +108,8 @@ test('Android joins a browser room and exchanges moves and chat', async ({ page 
       await expect(page.getByRole('radio', {name: /green.*unavailable/})).toBeDisabled({timeout: 35000});
       await page.getByRole('button', { name: 'Ready Up' }).click();
       await page.getByRole('button', { name: 'Cell R1C1 Empty' }).click();
-      await expect(page.getByRole('button', {name: /Cell R1C2 Player 2/})).toHaveCSS('background-color', 'rgb(147, 181, 61)');
-      await expect(page.getByRole('button', {name: /Cell R1C1 Player 1/})).toHaveCSS('background-color', 'rgb(227, 189, 0)');
+      await expect(page.getByRole('button', {name: /Cell R1C2 Player 2/}).locator('polygon')).toHaveCSS('fill', 'rgb(147, 181, 61)');
+      await expect(page.getByRole('button', {name: /Cell R1C1 Player 1/}).locator('polygon')).toHaveCSS('fill', 'rgb(227, 189, 0)');
       await page.getByRole('button', { name: 'Open Chat' }).click();
       await expect(page.getByText('Hello from Android')).toBeVisible();
       await page.getByPlaceholder(/message/i).fill('Hello from browser');

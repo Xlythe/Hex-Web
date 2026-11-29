@@ -83,7 +83,6 @@
 }
 
 .hex-turn-banner {
-  text-shadow: 0 1px 2px #171717, 0 0 3px #171717;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -105,16 +104,39 @@
 .hex-board-stage:has(.hex-turn-banner) { display: grid; grid-template-columns: minmax(0, 1fr); }
 
 .hex-board-stage .hex-turn-banner {
-  background: var(--turn-color);
+  background-color: var(--turn-color);
+  /* Keep the player color across the tiles and cap the lightness behind the white labels. */
+  --ribbon-end: rgb(0 0 0 / .5);
+  background-image: linear-gradient(to right, var(--ribbon-end) 23%, transparent 40% 60%, var(--ribbon-end) 78%);
   grid-area: 1 / 1;
   align-self: center;
   margin-inline: calc(0px - var(--game-gutter, 0px));
-  height: 36%;
+  height: calc(100% / 3);
   pointer-events: none;
 }
+@supports (color: oklch(from red min(l, .55) c h)) {
+  .hex-board-stage .hex-turn-banner { --ribbon-end: oklch(from var(--turn-color) min(l, .55) c h); }
+}
 .hex-board-stage .hex-board { grid-area: 1 / 1; position: relative; width: 81%; margin-inline: auto 0; }
-.hex-turn-banner > * { text-align: end; width: 22%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hex-turn-banner > * { text-align: left; width: 22%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hex-turn-banner strong { white-space: normal; }
+.hex-board-stage .hex-turn-banner[data-side="2"] {
+  align-self: start;
+  align-items: flex-end;
+  background: none;
+  height: auto;
+  z-index: 1;
+}
+.hex-turn-banner[data-side="2"] > * { text-align: right; }
+.board-side-ribbon {
+  display: none;
+  position: absolute;
+  inset: 0 auto 0 50%;
+  transform: translateX(-50%);
+  background-color: var(--turn-color);
+  pointer-events: none;
+}
+.hex-board-stage:has(.hex-turn-banner[data-side="2"]) .board-side-ribbon { display: block; }
 
 @media (max-width: 699px) {
   .hex-board-stage .hex-board { width: 96%; }
@@ -129,9 +151,10 @@
   box-shadow: none;
 }
 
-.hex-board .hex-cell--empty {
-  background-color: #fff;
-}
+.hex-cell-face { width: 100%; height: 100%; fill: currentColor; pointer-events: none; }
+.hex-cell--empty .hex-cell-face { fill: white; }
+.hex-cell:not(.hex-cell--empty) polygon { stroke: #fff; stroke-width: 3; }
+.hex-cell-empty-hoverable:enabled:is(:hover, :focus-visible) .hex-cell-face { fill: var(--empty-cell-hover-bg); }
 
 .hex-board > button {
   color: #fff;
@@ -290,8 +313,7 @@
   place-self: center end;
   margin-inline-end: calc(.5rem - var(--game-gutter, 0px));
   pointer-events: none;
-  color: black;
-  color: contrast-color(var(--turn-color));
+  color: white;
   text-align: end;
   font-size: clamp(.7rem, 2.5vw, 1rem);
   font-variant-numeric: tabular-nums;
@@ -299,7 +321,7 @@
 }
 .hex-game-card:has(.chat-drawer[open]) .board-clock { visibility: hidden; }
 .board-clock strong { display: block; font-size: 1.25em; }
-.hex-game-card:is(:fullscreen,.fixed) .board-clock { color: white; background: #303030; margin-inline-end: .5rem; }
+.hex-game-card:is(:fullscreen,.fixed) .board-clock { background: #303030; margin-inline-end: .5rem; }
 
 @media (min-width: 700px) and (min-height: 540px) {
   .chat-drawer { inset: auto max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) auto; width: 380px; height: min(530px, calc(100dvh - 80px)); border: 1px solid #58626a; border-radius: 20px; box-shadow: 0 12px 45px #0007; z-index: 12; }
@@ -325,7 +347,7 @@
 .settings-group { padding: 4px 16px; border-radius: 16px; background: var(--group); }
 .settings-group > button { min-height: 48px; }
 .settings-group > div { margin: 0; padding: 4px 0 16px; }
-.settings-group h3, .settings-group label span, .room-settings-sheet label { color: var(--ink); }
+.settings-group h3, .settings-group label span, .room-settings-sheet :is(label,legend) { color: var(--ink); }
 .settings-group > button h3 { font-size: 1rem; }
 .settings-group .text-theme-text-subtle, .room-settings-sheet .text-theme-text-subtle { color: var(--muted); }
 :is(.settings-group,.room-settings-sheet) :where(select,input[type=text],input[type=number]) { min-height: 44px; padding: 8px 12px; background: var(--group); color: var(--ink); border: 1px solid var(--outline); border-radius: 9px; box-shadow: none; }
@@ -342,7 +364,17 @@
   :is(.settings-group,.room-settings-sheet) select { appearance: auto; background-image: none; }
 }
 .settings-choices { display: flex; flex-wrap: wrap; gap: 6px; }
-.settings-choices label { display: inline-flex; align-items: center; gap: 6px; border-radius: 22px; min-height: 44px; padding: 4px 12px; box-shadow: inset 0 0 0 1px var(--outline); }
+.settings-choices label { position: relative; display: inline-flex; align-items: center; cursor: pointer; border-radius: 22px; min-height: 44px; padding: 4px 12px; box-shadow: inset 0 0 0 1px var(--outline); }
+.settings-choices input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.settings-choices label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.settings-choices label:has(:disabled) { opacity: .5; cursor: not-allowed; }
+@media (forced-colors: active) {
+  .settings-choices label { border: 1px solid ButtonText; }
+  .settings-choices label:has(:checked) { border: 3px double Highlight; }
+}
+.color-swatch { stroke: currentColor; }
+.color-swatch:enabled:not([aria-checked=true]):hover { stroke: color-mix(in srgb, currentColor 75%, black); }
+.color-swatch[aria-checked=true] { stroke: color-mix(in srgb, currentColor 55%, black); }
 .settings-group input { accent-color: var(--accent); }
 .settings-choices label:has(:checked) { background: var(--tonal); box-shadow: inset 0 0 0 2px var(--accent); }
 .settings-actions { justify-content: flex-end; }
@@ -371,12 +403,36 @@
 .game-tools > button[aria-label], .game-tools button[aria-label="Open user profile menu"] { display: grid; place-items: center; width: 44px; height: 44px; }
 .game-tools .game-fullscreen, .game-tools .chat-launcher { position: relative; inset: auto; }
 .show-board .game-header { min-height: 44px; padding-right: min(44vw, 230px); }
-.show-board .game-tools { position: absolute; top: max(4px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right)); z-index: 5; }
-.show-board .hex-game-card:not(:fullscreen) { padding-top: .25rem; }
+.show-board .game-tools { position: absolute; top: var(--header-top); right: max(4px, env(safe-area-inset-right)); z-index: 5; }
+.show-board .hex-game-card { --header-top: max(4px, env(safe-area-inset-top)); }
+.show-board .hex-game-card:not(:fullscreen):not(.fixed) { padding-top: var(--header-top); }
+@media (min-width: 1025px) {
+  .show-board .hex-game-card:not(:fullscreen):not(.fixed) { --header-top: max(11px, env(safe-area-inset-top)); }
+}
 
-.hex-board .hex-cell-empty-hoverable:enabled:is(:hover, :focus-visible) { background-color: var(--empty-cell-hover-bg); }
 @media (hover: hover) {
   .hex-wheel:not([data-dragging]) .wheel-sector:not([aria-disabled=true]):hover:not(:active) .wheel-wedge { fill: #c8d6df; }
+}
+/* The Android landscape board uses the space between the corner controls. */
+@media (min-aspect-ratio: 1.8) and (max-height: 500px) {
+  .hex-app-shell.show-board:has(.hex-turn-banner) { padding-block: 0; }
+  .show-board .hex-game-card:has(.hex-turn-banner):not(.fixed) {
+    padding-block: 0;
+  }
+  .show-board .hex-game-card:has(.hex-turn-banner):not(.fixed) .game-header {
+    min-height: 0;
+    margin: 0;
+  }
+  .show-board .hex-game-card:not(.fixed) .hex-board-stage:has(.hex-turn-banner) .hex-board {
+    --board-surface-height: 100dvh;
+    width: 100%;
+    padding-block: 40px;
+  }
+  .show-board .hex-turn-banner { padding-inline: 20px; }
+  .show-board .hex-turn-banner[data-side="2"] { padding-top: max(60px, env(safe-area-inset-top)); }
+  .show-board .hex-turn-name, .show-board .board-clock { font-size: 22px; }
+  .show-board .board-clock { margin-inline-end: calc(20px - var(--game-gutter)); }
+  .show-board .hex-turn-banner strong, .show-board .board-clock strong { font-size: 32px; }
 }
 .game-actions .game-music:is(:hover, :active, :focus-visible) { background: #344653; color: white; }
 .music-symbol { position: relative; }

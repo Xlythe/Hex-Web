@@ -822,7 +822,7 @@ const AppContent: React.FC = () => {
         ) : (
           <div className="hex-board-stage" style={{'--turn-color': currentTurnActualColor} as React.CSSProperties}>
             {!currentDisplayState.isReplayActive && currentDisplayState.gamePhase === GamePhase.PLAYING && (
-              <div className="hex-turn-banner" aria-live="polite">
+              <div className="hex-turn-banner" data-side={displaySide(currentDisplayState.currentPlayerId)} aria-live="polite">
                 <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
                 <strong>{isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
               </div>
