@@ -118,7 +118,8 @@ export class AiPlayerBee {
         }
 
         this.pieces[row][column] = this.team;
-        const value = this.expand(1, bestValue, opponent);
+        const value = this.expand(1, this.team === RED ? bestValue : -Infinity,
+          this.team === BLUE ? bestValue : Infinity, opponent);
         this.pieces[row][column] = EMPTY;
 
         if (
@@ -136,7 +137,8 @@ export class AiPlayerBee {
 
   private expand(
     depth: number,
-    previousBest: number,
+    alpha: number,
+    beta: number,
     currentColour: Player,
   ): number {
     if (depth === this.maxDepth) {
@@ -154,7 +156,8 @@ export class AiPlayerBee {
       this.pieces[move.row][move.column] = currentColour;
       const value = this.expand(
         depth + 1,
-        bestValue,
+        alpha,
+        beta,
         currentColour === RED ? BLUE : RED,
       );
       this.pieces[move.row][move.column] = EMPTY;
@@ -166,12 +169,9 @@ export class AiPlayerBee {
         bestValue = value;
       }
 
-      if (
-        (currentColour === RED && bestValue > previousBest) ||
-        (currentColour === BLUE && bestValue < previousBest)
-      ) {
-        return bestValue;
-      }
+      if (currentColour === RED) alpha = Math.max(alpha, bestValue);
+      else beta = Math.min(beta, bestValue);
+      if (alpha >= beta) return bestValue;
     }
 
     if (!Number.isFinite(bestValue)) {
