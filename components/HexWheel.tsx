@@ -139,7 +139,7 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
         </clipPath>
       </defs>
       {/* Overscan the colored bands and antialias the perimeter once for all six sectors. */}
-      <g clipPath={`url(#${outlineId})`} shapeRendering="geometricPrecision">
+      <g className="hex-wheel-face" clipPath={`url(#${outlineId})`} shapeRendering="geometricPrecision">
         <path d="M-61 -105H61L122 0 61 105H-61L-122 0Z" fill="#f1f1f1" />
         {actions.map(action => {
           const index = sectors.indexOf(action.key);

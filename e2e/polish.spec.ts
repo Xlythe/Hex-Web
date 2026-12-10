@@ -1,11 +1,31 @@
 import { expect, test } from '@playwright/test';
 
-test('the wheel leaves vertical scrolling and pull-to-refresh to the browser', async ({ page }) => {
+test('only the painted wheel captures vertical touch drags', async ({ page, context, hasTouch }) => {
   await page.goto('/');
-  await expect(page.locator('.hex-wheel')).toHaveCSS('touch-action', 'pan-y pinch-zoom');
+  const wheel = page.locator('.hex-wheel');
+  await expect(wheel).toHaveCSS('touch-action', 'pinch-zoom');
   await expect(page.locator('html')).toHaveCSS('overscroll-behavior-y', 'auto');
   await expect(page.locator('html')).not.toHaveCSS('overflow-y', 'hidden');
   await expect(page.locator('#root')).toHaveCSS('overflow-y', 'visible');
+
+  const box = (await wheel.boundingBox())!;
+  const corner = { x: box.x + 4, y: box.y + 4 };
+  const onWheel = { x: box.x + box.width * 0.22, y: box.y + box.height / 2 };
+  const hitTest = ({ x, y }: { x: number; y: number }) => !!document.elementFromPoint(x, y)?.closest('.hex-wheel');
+  expect(await page.evaluate(hitTest, corner)).toBe(false);
+  expect(await page.evaluate(hitTest, onWheel)).toBe(true);
+  if (!hasTouch) return;
+
+  const input = await context.newCDPSession(page);
+  await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [onWheel] });
+  await input.send('Input.dispatchTouchEvent', {
+    type: 'touchMove', touchPoints: [{ x: onWheel.x, y: onWheel.y + box.height / 4 }],
+  });
+  await expect(wheel).toHaveAttribute('data-dragging', 'true');
+  await expect(wheel.locator('svg')).not.toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(wheel).not.toHaveAttribute('data-dragging');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('backing out of online signup preserves the local opponent', async ({ page }) => {
@@ -78,29 +98,57 @@ test('settings show three AI levels and a denied notification preference stays o
   await expect(dialog).not.toContainText('Browser permission');
 });
 
-test('placing a stone plays a click with music off and shows Player 2’s direction', async ({ page }) => {
+test('placing a stone outputs a click with music on or off and shows Player 2’s direction', async ({ page, hasTouch }) => {
   await page.addInitScript(() => {
     Math.random = () => 0.25;
     localStorage.setItem('hexPlayer2ControlType', 'human');
     localStorage.setItem('hexGameMusicEnabledV1', 'false');
-    const originalPlay = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      return originalPlay.call(this).then(() => {
-        if (/\/stone[^/]*\.wav$/.test(new URL(this.src).pathname)) {
-          document.documentElement.dataset.stonePlayed = 'true';
-        }
-      });
+    const NativeAudioContext = window.AudioContext;
+    let effectsHeard = 0;
+    window.AudioContext = class extends NativeAudioContext {
+      constructor() {
+        super();
+        document.documentElement.dataset.audioActivated = String(navigator.userActivation.isActive);
+      }
+
+      createGain() {
+        const gain = super.createGain();
+        const analyser = this.createAnalyser();
+        analyser.fftSize = 8192;
+        gain.connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        const deadline = performance.now() + 2000;
+        const checkSignal = () => {
+          analyser.getFloatTimeDomainData(samples);
+          if (samples.some(sample => Math.abs(sample) > 0.2)) {
+            document.documentElement.dataset.effectsHeard = String(++effectsHeard);
+          } else if (performance.now() < deadline) {
+            requestAnimationFrame(checkSignal);
+          }
+        };
+        requestAnimationFrame(checkSignal);
+        return gain;
+      }
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const activate = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true });
+    if (hasTouch) await button.tap();
+    else await button.click();
+  };
+  await activate('Play');
+  await expect(page.locator('html')).toHaveAttribute('data-audio-activated', 'true');
   await expect(page.locator('.hex-turn-banner[data-side="1"]')).toContainText('Connect left to right');
-  await page.getByRole('button', { name: 'Cell R4C4 Empty' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-stone-played', 'true');
+  await activate('Cell R4C4 Empty');
+  await expect(page.locator('html')).toHaveAttribute('data-effects-heard', '1');
   const turn = page.locator('.hex-turn-banner[data-side="2"]');
   await expect(turn.getByText('Player 2')).toBeVisible();
   await expect(turn).toContainText('Connect top to bottom');
   await expect(page.locator('.board-side-ribbon')).toBeVisible();
+  await activate('Unmute background music');
+  await activate('Cell R5C5 Empty');
+  await expect(page.locator('html')).toHaveAttribute('data-effects-heard', '2');
 });
 
 test('touch drags preview the cell under the finger and commit only on release', async ({ page, context, hasTouch }) => {

@@ -11,7 +11,6 @@ interface ChatWindowProps {
   isMaximized: boolean;
   onToggleMaximized: () => void;
   isLoading: boolean; // True if a message is currently being sent or other critical online action
-  soundEffectsEnabled: boolean; // Prop to control if sound effects play
   playMessageChimeSound: () => void; // Function to play the message chime
 }
 
@@ -32,7 +31,6 @@ const ChatWindow: React.FC<ChatWindowProps> = ({
   isMaximized,
   onToggleMaximized,
   isLoading,
-  soundEffectsEnabled,
   playMessageChimeSound,
 }) => {
   const [currentMessage, setCurrentMessage] = useState('');
@@ -96,16 +94,14 @@ const ChatWindow: React.FC<ChatWindowProps> = ({
     if (messages.length > prevMessagesLengthRef.current) {
       const newMessage = messages[messages.length - 1];
       if (newMessage && !newMessage.isLocalPlayer && newMessage.status !== 'sending' && newMessage.senderUid !== SYSTEM_SENDER_UID) {
-        if (soundEffectsEnabled) {
-          playMessageChimeSound();
-        }
+        playMessageChimeSound();
       }
     }
     if (messages.length < prevMessagesLengthRef.current) {
       setLastReadMessageCount(0);
     }
     prevMessagesLengthRef.current = messages.length;
-  }, [messages, soundEffectsEnabled, playMessageChimeSound, isMaximized]);
+  }, [messages, playMessageChimeSound, isMaximized]);
 
 
   const handleSendMessage = async (e: FormEvent<HTMLFormElement>) => {

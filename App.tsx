@@ -233,7 +233,7 @@ const AppContent: React.FC = () => {
     notificationPermission, requestBrowserNotificationPermission, // Notification related
   } = useOnlinePlay();
   const { isMusicEnabled, toggleMusicPreference, startBackgroundMusic, stopBackgroundMusic } = useBackgroundMusic();
-  const { playClickSound, playVictorySound, isSoundEffectsEnabled, playMessageChimeSound } = useSoundEffects({ isGloballyEnabled: isMusicEnabled });
+  const { unlockSounds, playClickSound, playVictorySound, playMessageChimeSound } = useSoundEffects();
 
   const prevTurnCountRef = useRef<number>(currentDisplayState.turnCount);
   const prevPhaseRef = useRef(currentDisplayState.gamePhase);
@@ -616,7 +616,7 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     if (menuScreen === 'board' && !browseReplays && !currentDisplayState.isReplayActive) {
       if (currentDisplayState.turnCount > prevTurnCountRef.current) playClickSound();
-      if (isSoundEffectsEnabled && prevPhaseRef.current === GamePhase.PLAYING && currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.finalWinnerPlayerColor) {
+      if (prevPhaseRef.current === GamePhase.PLAYING && currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.finalWinnerPlayerColor) {
         playVictorySound();
       }
     }
@@ -624,7 +624,7 @@ const AppContent: React.FC = () => {
     prevPhaseRef.current = currentDisplayState.gamePhase;
   }, [
     currentDisplayState.turnCount, currentDisplayState.gamePhase, currentDisplayState.isReplayActive,
-    currentDisplayState.finalWinnerPlayerColor, isSoundEffectsEnabled, playClickSound, playVictorySound, menuScreen, browseReplays
+    currentDisplayState.finalWinnerPlayerColor, playClickSound, playVictorySound, menuScreen, browseReplays
   ]);
 
 
@@ -705,7 +705,8 @@ const AppContent: React.FC = () => {
     );
 
   return (
-    <div ref={appShellRef} onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+    <div ref={appShellRef} onPointerUpCapture={unlockSounds} onClickCapture={unlockSounds} onKeyDownCapture={unlockSounds}
+      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={e => {
         if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
@@ -766,7 +767,6 @@ const AppContent: React.FC = () => {
                 isMaximized={isChatMaximized}
                 onToggleMaximized={() => setIsChatMaximized(prev => !prev)}
                 isLoading={isOnlineActionLoading}
-                soundEffectsEnabled={isSoundEffectsEnabled}
                 playMessageChimeSound={playMessageChimeSound}
               />
             )}
@@ -794,7 +794,7 @@ const AppContent: React.FC = () => {
             </div>
           </div>
         ) : isInWaitingRoom && onlineGameSessionId ? (
-          <WaitingRoomScreen />
+          <WaitingRoomScreen playMessageChimeSound={playMessageChimeSound} />
         ) : (
           <div className="hex-board-stage" style={{'--turn-color': currentTurnActualColor} as React.CSSProperties}>
             <div className="hex-board-frame">
