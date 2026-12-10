@@ -536,18 +536,18 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     const applyCurrentTheme = () => {
-      const isDarkMode = gameOptions.themeMode === 'dark' ||
-        (gameOptions.themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const isDarkMode = localGameOptions.themeMode === 'dark' ||
+        (localGameOptions.themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.classList.toggle('dark', isDarkMode);
     };
     applyCurrentTheme(); 
 
-    if (gameOptions.themeMode === 'system') {
+    if (localGameOptions.themeMode === 'system') {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       mediaQuery.addEventListener('change', applyCurrentTheme);
       return () => mediaQuery.removeEventListener('change', applyCurrentTheme);
     }
-  }, [gameOptions.themeMode]);
+  }, [localGameOptions.themeMode]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -743,7 +743,7 @@ const AppContent: React.FC = () => {
           <div className="game-tools">
             {!currentDisplayState.isReplayActive && <>
               <button onClick={() => setIsHelpModalOpen(true)} className="p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open Help"><HelpIcon className="w-6 h-6" /></button>
-              {!onlineGameSessionId && <button onClick={openSettingsModal} className="p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open Settings"><SettingsIcon className="w-6 h-6" /></button>}
+              <button onClick={openSettingsModal} className="p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open Settings"><SettingsIcon className="w-6 h-6" /></button>
               {loggedInUser && (
                 <div className="relative">
                   <button ref={profileIconRef} onClick={() => setIsProfileDropdownOpen(prev => !prev)} className="p-1.5 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open user profile menu" title={loggedInUser.name}><ProfileIcon className="w-7 h-7" /></button>

@@ -46,7 +46,7 @@ test('fullscreen keeps the board, turn and game actions together', async ({ page
 test('settings show three AI levels and a denied notification preference stays off', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('hexAiDifficulty', 'tree');
-    localStorage.setItem('hexChatNotificationsEnabled', 'true');
+    localStorage.setItem('hexGameChatNotificationsEnabledV1', 'true');
     Object.defineProperty(window, 'Notification', { value: {
       permission: 'denied',
       requestPermission: async () => {

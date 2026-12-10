@@ -83,6 +83,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
   const {
     gameController,
     gameOptions,
+    localGameOptions,
     currentDisplayState,
     startGame: startGameFromGameSession,
   } = useGameSession();
@@ -136,7 +137,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     if (
       typeof Notification !== 'undefined' &&
       notificationPermission === "granted" &&
-      gameOptions.chatNotificationsEnabled &&
+      localGameOptions.chatNotificationsEnabled &&
       (!document.hasFocus || !document.hasFocus()) &&
       isOpponentAction
     ) {
@@ -146,7 +147,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         notification.close();
       };
     }
-  }, [notificationPermission, gameOptions.chatNotificationsEnabled]);
+  }, [notificationPermission, localGameOptions.chatNotificationsEnabled]);
 
   const requestBrowserNotificationPermission = useCallback(async () => {
     if (typeof Notification === 'undefined') return false;

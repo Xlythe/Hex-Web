@@ -170,9 +170,11 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
 
   // State for game options, loaded from localStorage or defaults.
   const [localGameOptions, setGameOptionsInternal] = useState(() => GameOptions.load());
-  const [onlineMode, setOnlineMode] = useState(false);
-  const gameOptions = useMemo(() => onlineMode ? localGameOptions.forOnlinePlay() : localGameOptions,
-    [localGameOptions, onlineMode]);
+  const [onlineOptions, setOnlineOptions] = useState<GameOptions | null>(null);
+  const setOnlineMode = useCallback((enabled: boolean) => {
+    setOnlineOptions(enabled ? localGameOptions.forOnlinePlay() : null);
+  }, [localGameOptions]);
+  const gameOptions = onlineOptions ?? localGameOptions;
 
   // State for the main game logic controller. Initialized based on gameOptions.
   const [gameController, setGameController] = useState<GameController | null>(null);

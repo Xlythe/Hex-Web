@@ -40,6 +40,7 @@
    hexagons while leaving the existing dialog surfaces easy to read. */
 .hex-app-shell {
   background: #303030;
+  min-height: 100dvh;
 }
 
 .hex-stage { width: 100%; }

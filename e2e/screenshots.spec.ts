@@ -40,8 +40,9 @@ const screenshot = async (page: Page, name: string) => {
 };
 
 const scrollDialogToBottom = async (page: Page) => {
-  await page.getByRole('dialog').locator('.overflow-y-auto').first().evaluate(element => {
-    element.scrollTop = element.scrollHeight;
+  await page.getByRole('dialog').evaluate(dialog => {
+    const scroller = dialog.querySelector('.overflow-y-auto') ?? dialog;
+    scroller.scrollTop = scroller.scrollHeight;
   });
 };
 
@@ -490,14 +491,12 @@ test('main menu opens and closes the board', async ({ page }) => {
 test('all six home menu sectors open their destinations', async ({page}) => {
   for (const [sector, destination] of [
     ['settings', 'Game Settings'], ['online', 'Login'], ['replay', 'Import replay'],
-    ['help', 'Game Rules'], ['account', 'Player records'], ['play', 'Cell R1C1 Empty'],
+    ['help', 'Game Rules'], ['account', 'Leaderboard'], ['play', 'Cell R1C1 Empty'],
   ]) {
     await page.goto('/');
     await page.locator('.hex-wheel-' + sector).click();
-    if (sector === 'play' || sector === 'online') {
+    if (sector === 'play' || sector === 'online' || sector === 'replay') {
       await expect(page.getByRole('button', {name: destination, exact:true})).toBeVisible();
-    } else if (sector === 'replay') {
-      await expect(page.getByLabel(destination)).toBeVisible();
     } else {
       await expect(page.getByRole('heading', {name: destination, exact:true})).toBeVisible();
     }
@@ -512,7 +511,7 @@ test('home menu wheel hover and records dismissal', async ({page, isMobile}) => 
     await expect(account.locator('.wheel-wedge')).toHaveCSS('fill', 'rgb(200, 214, 223)');
   }
   await account.click();
-  const close = page.getByRole('button', {name: 'Close player records'});
+  const close = page.getByRole('button', {name: 'Close leaderboard'});
   const bounds = (await close.boundingBox())!;
   expect(Math.min(bounds.height, bounds.width)).toBeGreaterThanOrEqual(44);
   await page.getByRole('heading', {name: 'Player records'}).click();
