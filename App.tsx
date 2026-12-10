@@ -797,39 +797,41 @@ const AppContent: React.FC = () => {
           <WaitingRoomScreen />
         ) : (
           <div className="hex-board-stage" style={{'--turn-color': currentTurnActualColor} as React.CSSProperties}>
-            {showMainGameControls && (
-              <div className="hex-turn-banner" data-side={currentTurnSide} aria-live="polite">
-                <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
-                <strong>{isAiCurrentlyPlaying ? 'Thinking…' : isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
-                <span className="hex-turn-direction">{currentTurnSide === Player.ONE ? 'Connect left to right' : 'Connect top to bottom'}</span>
-              </div>
-            )}
-          <Board
-            boardMatrix={visibleBoard}
-            onCellClick={(r, c) => {
-              const point = displayPoint({r, c});
-              if (!boardDisabled) void makeMove(point.r, point.c);
-            }}
-            disabled={boardDisabled}
-            currentPlayer={currentTurnSide}
-            showTurnDirection={showMainGameControls}
-            swapRuleEnabled={currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimestamp ? currentDisplayState.gameBeingReplayedSwapRule : gameController.options.swapRuleEnabled}
-            turnCount={currentDisplayState.turnCount}
-            firstGameMoveDetails={currentDisplayState.firstGameMoveDetails}
-            swappedCellCoordinate={currentDisplayState.swappedCellCoordinate && displayPoint(currentDisplayState.swappedCellCoordinate)}
-            isPlayerRolesSwapped={currentDisplayState.isPlayerRolesSwapped}
-            winningPlayer={currentDisplayState.finalWinnerPlayerColor && displaySide(currentDisplayState.finalWinnerPlayerColor)}
-            winningPath={currentDisplayState.winningPath?.map(displayPoint) ?? null}
-            player1Color={activePlayer1BoardSideColor}
-            player2Color={activePlayer2BoardSideColor}
-            currentPlayerActualColor={currentTurnActualColor}
-          />
-          {showMainGameControls && activeTime != null && (
-            <div className="board-clock" role="timer" aria-label={`Time left for ${getCurrentTurnParticipantProfile().name}`}>
-              <span>Time left</span>
-              <strong>{formatTime(activeTime)}</strong>
+            <div className="hex-board-frame">
+              {showMainGameControls && (
+                <div className="hex-turn-banner" data-side={currentTurnSide} aria-live="polite">
+                  <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
+                  <strong>{isAiCurrentlyPlaying ? 'Thinking…' : isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
+                  <span className="sr-only">{currentTurnSide === Player.ONE ? 'Connect left to right' : 'Connect top to bottom'}</span>
+                </div>
+              )}
+              <Board
+                boardMatrix={visibleBoard}
+                onCellClick={(r, c) => {
+                  const point = displayPoint({r, c});
+                  if (!boardDisabled) void makeMove(point.r, point.c);
+                }}
+                disabled={boardDisabled}
+                currentPlayer={currentTurnSide}
+                showTurnDirection={showMainGameControls}
+                swapRuleEnabled={currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimestamp ? currentDisplayState.gameBeingReplayedSwapRule : gameController.options.swapRuleEnabled}
+                turnCount={currentDisplayState.turnCount}
+                firstGameMoveDetails={currentDisplayState.firstGameMoveDetails}
+                swappedCellCoordinate={currentDisplayState.swappedCellCoordinate && displayPoint(currentDisplayState.swappedCellCoordinate)}
+                isPlayerRolesSwapped={currentDisplayState.isPlayerRolesSwapped}
+                winningPlayer={currentDisplayState.finalWinnerPlayerColor && displaySide(currentDisplayState.finalWinnerPlayerColor)}
+                winningPath={currentDisplayState.winningPath?.map(displayPoint) ?? null}
+                player1Color={activePlayer1BoardSideColor}
+                player2Color={activePlayer2BoardSideColor}
+                currentPlayerActualColor={currentTurnActualColor}
+              />
+              {showMainGameControls && activeTime != null && (
+                <div className="board-clock" role="timer" aria-label={`Time left for ${getCurrentTurnParticipantProfile().name}`}>
+                  <span>Time left</span>
+                  <strong>{formatTime(activeTime)}</strong>
+                </div>
+              )}
             </div>
-          )}
           <GameControlButtons showMainControls={showMainGameControls} isOnlineGameActive={isOnlineGameActive} canUndoLocally={gameController.canUndo()} canResetGame={gameController.canReset()} canRequestOnlineUndo={canRequestOnlineUndo} isOnlineActionLoading={isOnlineActionLoading} onExit={returnToMenu} onLocalUndo={localUndoMove} onRequestNewGameOrReset={handleRequestNewGameOrReset} onRequestOnlineUndo={requestOnlineUndo} onForfeitGame={handleForfeitGame} canClaimOpponentLoss={!!canClaimOpponentLoss} onClaimOpponentLoss={handleClaimOpponentLoss}>
             <button className="game-music" onClick={toggleMusicPreference} aria-pressed={isMusicEnabled}
               aria-label={isMusicEnabled ? "Mute background music" : "Unmute background music"}>

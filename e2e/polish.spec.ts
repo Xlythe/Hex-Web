@@ -94,12 +94,12 @@ test('placing a stone plays a click with music off and shows Player 2’s direct
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByText('Connect left to right')).toBeVisible();
+  await expect(page.locator('.hex-turn-banner[data-side="1"]')).toContainText('Connect left to right');
   await page.getByRole('button', { name: 'Cell R4C4 Empty' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-stone-played', 'true');
   const turn = page.locator('.hex-turn-banner[data-side="2"]');
   await expect(turn.getByText('Player 2')).toBeVisible();
-  await expect(turn.getByText('Connect top to bottom')).toBeVisible();
+  await expect(turn).toContainText('Connect top to bottom');
   await expect(page.locator('.board-side-ribbon')).toBeVisible();
 });
 
