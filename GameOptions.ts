@@ -14,6 +14,7 @@ import {
 import {
   safeStorageGet,
   safeStorageJson,
+  safeStorageRemove,
   safeStorageSet,
 } from './storage';
 
@@ -274,7 +275,11 @@ export class GameOptions {
     safeStorageSet('hexGameThemeMode', this.themeMode);
     safeStorageSet('hexPlayer2LocalName', this.player2LocalName);
     safeStorageSet('hexPlayer2ControlType', this.player2ControlType);
-    safeStorageSet('hexAiDifficulty', this.aiDifficulty);
+    if (this.player2ControlType === PlayerControlType.AI) {
+      safeStorageSet('hexAiDifficulty', this.aiDifficulty);
+    } else {
+      safeStorageRemove('hexAiDifficulty');
+    }
     safeStorageSet(CHAT_NOTIFICATIONS_ENABLED_STORAGE_KEY, JSON.stringify(this.chatNotificationsEnabled));
   }
 

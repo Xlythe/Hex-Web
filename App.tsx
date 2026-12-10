@@ -662,6 +662,9 @@ const AppContent: React.FC = () => {
   const isOnlineGameActive = gameOptions.player2ControlType === PlayerControlType.ONLINE && !!onlineGameSessionId && currentDisplayState.gamePhase === GamePhase.PLAYING && !isInWaitingRoom;
 
   const showPlayAgainButton = currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.isReplayActive && !isInWaitingRoom && rematchOfferState === RematchOfferState.IDLE;
+  const finishedGame = currentDisplayState.gamePhase === GamePhase.GAME_OVER &&
+    !currentDisplayState.isReplayActive && !browseReplays && currentDisplayState.gameBeingReplayedTimestamp === null
+    ? gameController.getCompletedGameData() : null;
   const showOfferRematchButton = canOfferRematch && currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.isReplayActive && !isInWaitingRoom && gameOptions.player2ControlType === PlayerControlType.ONLINE && !!onlineGameSessionId;
 
   const showMainGameControls = currentDisplayState.gamePhase === GamePhase.PLAYING && !currentDisplayState.isReplayActive && !needsLoginPromptForOnlinePlay && !showOnlineGameInitiationButtons && !isInWaitingRoom && !browseReplays;
@@ -841,6 +844,7 @@ const AppContent: React.FC = () => {
               {showOfferRematchButton && (
                 <button onClick={offerRematch} disabled={isOnlineActionLoading || rematchOfferState !== RematchOfferState.IDLE} className={`px-8 py-3 font-semibold rounded-lg shadow-md hover:shadow-lg transition-all duration-150 ease-in-out focus:outline-none focus:ring-0 ${(isOnlineActionLoading || rematchOfferState !== RematchOfferState.IDLE) ? 'bg-gray-400 text-gray-700 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white'}`}>Offer Rematch</button>
               )}
+              {finishedGame && <button type="button" className="replay-import-button" onClick={() => exportReplay(finishedGame)}>Export replay</button>}
               {showPlayAgainButton && showOfferRematchButton && ( 
                 <button onClick={handleRequestNewGameOrReset} className={`px-4 py-2 text-sm font-medium rounded-lg shadow-sm border border-gray-300 dark:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700 text-theme-text-primary dark:text-theme-icon-dark transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-yellow-500 dark:focus:ring-offset-theme-card-bg-dark`}> New Local Game </button>
               )}

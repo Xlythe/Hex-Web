@@ -15,10 +15,10 @@ const setup = async (page: Page, nickname: string) => {
   await expect(page.getByRole('button', { name: 'Open user profile menu' })).toBeVisible({ timeout: 20_000 });
 };
 
-test('two real clients can join, start, move, and chat', async ({ browser }) => {
+test('two real clients can join, start, move, and chat', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
-  const hostContext = await browser.newContext();
-  const guestContext = await browser.newContext();
+  const hostContext = await browser.newContext({ baseURL });
+  const guestContext = await browser.newContext({ baseURL });
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
   const suffix = Date.now().toString(36);

@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+test('the wheel leaves vertical scrolling and pull-to-refresh to the browser', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.hex-wheel')).toHaveCSS('touch-action', 'pan-y pinch-zoom');
+  await expect(page.locator('html')).toHaveCSS('overscroll-behavior-y', 'auto');
+});
+
 test('backing out of online signup preserves the local opponent', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('hexPlayer2ControlType', 'human');
