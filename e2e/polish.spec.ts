@@ -120,7 +120,7 @@ test('placing a stone outputs a click with music on or off and shows Player 2’
       createGain() {
         const gain = super.createGain();
         const analyser = this.createAnalyser();
-        analyser.fftSize = 8192;
+        analyser.fftSize = 32768;
         gain.connect(analyser);
         const samples = new Float32Array(analyser.fftSize);
         const deadline = performance.now() + 2000;

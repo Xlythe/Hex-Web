@@ -5,6 +5,12 @@ const stone = { url: CLICK_SOUND_URL, volume: 1.8 };
 const chat = { url: new URL('../audio/chat.mp3', import.meta.url).href, volume: 0.6 };
 const victory = { url: new URL('../audio/victory.wav', import.meta.url).href, volume: 0.55 };
 
+interface SoundPlayer {
+  context: AudioContext;
+  buffers: Map<string, Promise<AudioBuffer | null>>;
+  ready?: Promise<void>;
+}
+
 function loadSound(context: AudioContext, buffers: Map<string, Promise<AudioBuffer | null>>, url: string) {
   const existing = buffers.get(url);
   if (existing) return existing;
@@ -22,14 +28,14 @@ function loadSound(context: AudioContext, buffers: Map<string, Promise<AudioBuff
 }
 
 export function useSoundEffects() {
-  const player = useRef<{ context: AudioContext; buffers: Map<string, Promise<AudioBuffer | null>> } | null>(null);
+  const player = useRef<SoundPlayer | null>(null);
 
   const unlockSounds = useCallback((event: SyntheticEvent) => {
     if (!event.isTrusted || typeof AudioContext === 'undefined') return;
     try {
       // Unlock during a trusted input event, before the move or its server response.
       const audio = player.current ??= { context: new AudioContext(), buffers: new Map() };
-      if (audio.context.state !== 'running') void audio.context.resume().catch(() => {});
+      if (audio.context.state !== 'running') audio.ready = audio.context.resume().catch(() => {});
       for (const effect of [stone, chat, victory]) void loadSound(audio.context, audio.buffers, effect.url);
     } catch (error) {
       console.warn('Unable to start Hex sound effects:', error);
@@ -46,7 +52,7 @@ export function useSoundEffects() {
     const audio = player.current;
     if (!audio) return;
     const { context, buffers } = audio;
-    void loadSound(context, buffers, effect.url).then(buffer => {
+    void Promise.all([loadSound(context, buffers, effect.url), audio.ready]).then(([buffer]) => {
       if (!buffer || player.current !== audio || context.state !== 'running') return;
       const source = context.createBufferSource();
       const gain = context.createGain();
