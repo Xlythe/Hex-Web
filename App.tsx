@@ -80,19 +80,21 @@ interface StatusDisplayProps {
   rematchOfferState: RematchOfferState;
   undoRequestState: UndoRequestState;
   isAiCurrentlyPlaying: boolean;
+  animateVictory: boolean;
 }
 
 const StatusDisplay: React.FC<StatusDisplayProps> = ({
   currentDisplayState, gameController, getProfileForBoardSide, getCurrentTurnParticipantProfile,
-  isInWaitingRoom, onlineGameStatusMessage, rematchOfferState, undoRequestState, isAiCurrentlyPlaying
+  isInWaitingRoom, onlineGameStatusMessage, rematchOfferState, undoRequestState, isAiCurrentlyPlaying, animateVictory
 }) => {
   let content: React.ReactNode = <p className="h-6"></p>; // Default empty space for consistent height
+  const winner = currentDisplayState.gamePhase === GamePhase.GAME_OVER ? currentDisplayState.finalWinnerPlayerColor : null;
 
   if (currentDisplayState.isReplayActive) {
     content = <p className="h-6 font-semibold text-yellow-500 dark:text-theme-link-dark">Replay Mode</p>;
   } else if (isInWaitingRoom) {
     content = <p className="text-xs italic h-6 font-semibold text-yellow-500 dark:text-theme-link-dark">Waiting Room: {onlineGameStatusMessage || "Waiting for players..."}</p>;
-  } else if (onlineGameStatusMessage && (rematchOfferState === RematchOfferState.IDLE || rematchOfferState === RematchOfferState.ACCEPTED_AWAITING_NEW_GAME)) {
+  } else if (onlineGameStatusMessage && ((!winner && rematchOfferState === RematchOfferState.IDLE) || rematchOfferState === RematchOfferState.ACCEPTED_AWAITING_NEW_GAME)) {
     // Prioritize general online game status if no specific rematch/undo action is prominent
     content = <p className="text-xs italic h-6 font-semibold text-yellow-500 dark:text-theme-link-dark">{onlineGameStatusMessage}</p>;
   } else if (rematchOfferState !== RematchOfferState.IDLE && rematchOfferState !== RematchOfferState.OFFER_RECEIVED) {
@@ -113,17 +115,17 @@ const StatusDisplay: React.FC<StatusDisplayProps> = ({
       case UndoRequestState.ACCEPTED_AWAITING_SERVER: content = <p className="text-xs italic h-6 font-semibold text-green-500 dark:text-green-400">Undo accepted! Board will update shortly.</p>; break;
       case UndoRequestState.DENIED: content = <p className="text-xs italic h-6 font-semibold text-red-500 dark:text-red-400">Undo request denied.</p>; break;
     }
-  } else if (currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.finalWinnerPlayerColor) {
-    const winnerProfile = getProfileForBoardSide(currentDisplayState.finalWinnerPlayerColor);
+  } else if (winner) {
+    const winnerProfile = getProfileForBoardSide(winner);
     let reasonText = '';
     if (currentDisplayState.winReason === WinReason.TIMEOUT) reasonText = '(Timeout)';
     else if (currentDisplayState.winReason === WinReason.CLAIMED) reasonText = '(Claimed)';
     else if (currentDisplayState.winReason === WinReason.FORFEIT) {
       const localPlayerSide = gameController?.getEffectiveLocalPlayerSide();
-      reasonText = (localPlayerSide && currentDisplayState.finalWinnerPlayerColor !== localPlayerSide) ? '(You Forfeited)' : '(Opponent Forfeited)';
+      reasonText = (localPlayerSide && winner !== localPlayerSide) ? '(You Forfeited)' : '(Opponent Forfeited)';
     }
-    content = (<p className={`h-6 font-bold`} style={{ color: winnerProfile.color }}> {winnerProfile.name} Wins! {reasonText} </p>);
-  } else if (currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.finalWinnerPlayerColor && currentDisplayState.winReason === WinReason.FORFEIT) {
+    content = <p className={`h-6 font-bold${animateVictory ? ' hex-victory-result' : ''}`} style={{ color: winnerProfile.color }}>{winnerProfile.name} Wins! {reasonText}</p>;
+  } else if (currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.winReason === WinReason.FORFEIT) {
     // This case occurs if the local player forfeits an online game before it properly starts or has an opponent.
     content = <p className="text-xs italic h-6 font-semibold text-red-500 dark:text-red-400">You forfeited the game.</p>;
   } else if (currentDisplayState.swappedCellCoordinate && currentDisplayState.gamePhase === GamePhase.PLAYING) {
@@ -240,6 +242,9 @@ const AppContent: React.FC = () => {
   const [browseReplays, setBrowseReplays] = useState(false);
   const [replayError, setReplayError] = useState('');
   const [menuScreen, setScreen] = useState<'menu' | 'board'>('menu');
+  const showVictory = menuScreen === 'board' && !browseReplays && !currentDisplayState.isReplayActive &&
+    currentDisplayState.gameBeingReplayedTimestamp === null && currentDisplayState.gamePhase === GamePhase.GAME_OVER &&
+    currentDisplayState.finalWinnerPlayerColor !== null;
 
   function showReplays() {
     setScreen('board');
@@ -616,15 +621,13 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     if (menuScreen === 'board' && !browseReplays && !currentDisplayState.isReplayActive) {
       if (currentDisplayState.turnCount > prevTurnCountRef.current) playClickSound();
-      if (prevPhaseRef.current === GamePhase.PLAYING && currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.finalWinnerPlayerColor) {
-        playVictorySound();
-      }
     }
+    if (showVictory && prevPhaseRef.current === GamePhase.PLAYING) playVictorySound();
     prevTurnCountRef.current = currentDisplayState.turnCount;
     prevPhaseRef.current = currentDisplayState.gamePhase;
   }, [
     currentDisplayState.turnCount, currentDisplayState.gamePhase, currentDisplayState.isReplayActive,
-    currentDisplayState.finalWinnerPlayerColor, playClickSound, playVictorySound, menuScreen, browseReplays
+    showVictory, playClickSound, playVictorySound, menuScreen, browseReplays
   ]);
 
 
@@ -782,7 +785,7 @@ const AppContent: React.FC = () => {
         </div>
 
         {showGameArea && (
-          <StatusDisplay currentDisplayState={currentDisplayState} gameController={gameController} getProfileForBoardSide={sideProfile} getCurrentTurnParticipantProfile={turnProfile} isInWaitingRoom={isInWaitingRoom} onlineGameStatusMessage={onlineGameStatusMessage} rematchOfferState={rematchOfferState} undoRequestState={undoRequestState} isAiCurrentlyPlaying={isAiCurrentlyPlaying} />
+          <StatusDisplay currentDisplayState={currentDisplayState} gameController={gameController} getProfileForBoardSide={sideProfile} getCurrentTurnParticipantProfile={turnProfile} isInWaitingRoom={isInWaitingRoom} onlineGameStatusMessage={onlineGameStatusMessage} rematchOfferState={rematchOfferState} undoRequestState={undoRequestState} isAiCurrentlyPlaying={isAiCurrentlyPlaying} animateVictory={showVictory} />
         )}
 
         {needsLoginPromptForOnlinePlay ? (
@@ -822,6 +825,7 @@ const AppContent: React.FC = () => {
                 isPlayerRolesSwapped={currentDisplayState.isPlayerRolesSwapped}
                 winningPlayer={currentDisplayState.finalWinnerPlayerColor && displaySide(currentDisplayState.finalWinnerPlayerColor)}
                 winningPath={currentDisplayState.winningPath?.map(displayPoint) ?? null}
+                animateVictory={showVictory}
                 player1Color={activePlayer1BoardSideColor}
                 player2Color={activePlayer2BoardSideColor}
                 currentPlayerActualColor={currentTurnActualColor}

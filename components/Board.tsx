@@ -78,6 +78,7 @@ interface BoardProps {
    * `null` if there is no winner or if the winning path isn't available/calculated.
    */
   winningPath: Coordinate[] | null;
+  animateVictory: boolean;
   /** Hex color string for pieces and UI indicators associated with the Player.ONE side of the board. */
   player1Color: string;
   /** Hex color string for pieces and UI indicators associated with the Player.TWO side of the board. */
@@ -117,6 +118,7 @@ const Board: React.FC<BoardProps> = ({
   isPlayerRolesSwapped,
   winningPlayer,
   winningPath,
+  animateVictory,
   player1Color,
   player2Color,
   currentPlayerActualColor,
@@ -322,16 +324,7 @@ const Board: React.FC<BoardProps> = ({
     };
   }, [boardSize]);
 
-  /**
-   * Checks if a given cell (r, c) is part of the current winning path.
-   * @param r Row index of the cell.
-   * @param c Column index of the cell.
-   * @returns True if the cell is in the winning path, false otherwise.
-   */
-  const isCellInWinningPath = (r: number, c: number): boolean => {
-    if (!winningPath) return false;
-    return winningPath.some(coord => coord.r === r && coord.c === c);
-  };
+  const pathStepDelay = 520 / Math.max((winningPath?.length ?? 0) - 1, 1);
 
   /**
    * CSS properties for the div that directly contains the board grid.
@@ -423,9 +416,15 @@ const Board: React.FC<BoardProps> = ({
                 }}
               >
                 {/* Map over cells in the current row. */}
-                {row.map((cellValue, colIndex) => (
-                  // Wrapper for each cell, includes inter-cell margins.
-                  <div key={`${rowIndex}-${colIndex}`} style={{ marginRight: '1px', marginBottom: '1px' }} role="gridcell">
+                {row.map((cellValue, colIndex) => {
+                  const pathIndex = winningPath?.findIndex(coord => coord.r === rowIndex && coord.c === colIndex) ?? -1;
+                  const animateStone = animateVictory && pathIndex >= 0;
+                  const cellWrapperStyle = {
+                    marginRight: '1px',
+                    marginBottom: '1px',
+                    '--victory-delay': animateStone ? `${pathIndex * pathStepDelay}ms` : undefined,
+                  } as React.CSSProperties;
+                  return <div key={`${rowIndex}-${colIndex}`} className={animateStone ? 'hex-victory-stone' : undefined} style={cellWrapperStyle} role="gridcell">
                     <Cell
                       value={cellValue}
                       onClick={() => onCellClick(rowIndex, colIndex)}
@@ -440,13 +439,13 @@ const Board: React.FC<BoardProps> = ({
                       isSwappedCell={swappedCellCoordinate?.r === rowIndex && swappedCellCoordinate?.c === colIndex}
                       isPlayerRolesSwapped={isPlayerRolesSwapped}
                       winningPlayer={winningPlayer}
-                      isInWinningPath={isCellInWinningPath(rowIndex, colIndex)}
+                      isInWinningPath={pathIndex >= 0}
                       player1Color={player1Color}
                       player2Color={player2Color}
                       currentPlayerActualColor={currentPlayerActualColor} // Actual participant color
                     />
-                  </div>
-                ))}
+                  </div>;
+                })}
               </div>
             );
           })}

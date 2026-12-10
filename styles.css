@@ -152,6 +152,19 @@
 }
 
 .hex-cell-face { width: 100%; height: 100%; fill: currentColor; pointer-events: none; }
+.hex-victory-stone .hex-cell-face { transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .hex-victory-result { animation: hex-victory-reveal 520ms ease-out; }
+  .hex-victory-stone .hex-cell-face { animation: hex-victory-wave 560ms ease-out var(--victory-delay); }
+}
+@keyframes hex-victory-reveal {
+  from { opacity: 0; translate: 0 .35em; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes hex-victory-wave {
+  0%, 100% { scale: 1; fill: currentColor; }
+  40% { scale: 1.14; fill: color-mix(in srgb, currentColor 48%, white); }
+}
 .hex-cell--empty .hex-cell-face { fill: white; }
 .hex-cell:not(.hex-cell--empty) polygon { stroke: #fff; stroke-width: 3; }
 .hex-cell-empty-hoverable:enabled:is([data-preview], :focus-visible) .hex-cell-face { fill: var(--empty-cell-hover-bg); }

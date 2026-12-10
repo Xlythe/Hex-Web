@@ -23,6 +23,19 @@ test('a played win highlights only the minimum chain and exports the same finish
   await page.addInitScript(() => {
     localStorage.setItem('hexGameLastBoardSize', '3');
     localStorage.setItem('hexPlayer2ControlType', 'human');
+    localStorage.setItem('hexGameMusicEnabledV1', 'false');
+    Math.random = () => 0.25;
+    const createBufferSource = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () {
+      const source = createBufferSource.call(this);
+      source.addEventListener('ended', () => {
+        // The victory chime is the only effect that lasts a full second.
+        if (source.buffer && source.buffer.duration > 1) {
+          document.documentElement.dataset.victoryChime = 'played';
+        }
+      });
+      return source;
+    };
   });
   await page.goto('/');
   if (!await page.getByRole('button', { name: 'Cell R1C1 Empty' }).isVisible())
@@ -30,6 +43,18 @@ test('a played win highlights only the minimum chain and exports the same finish
   // A3, A1, C1, B1, C2, A2, B3. C1 belongs to Red but is outside the shortest chain.
   for (const cell of ['R3C1', 'R1C1', 'R1C3', 'R1C2', 'R2C3', 'R2C1', 'R3C2'])
     await page.getByRole('button', { name: 'Cell ' + cell + ' Empty' }).click();
+  const result = page.getByText('Player 1 Wins!');
+  await expect(result).toBeVisible();
+  await expect(result).toHaveCSS('animation-name', 'hex-victory-reveal');
+  await expect(page.locator('.hex-victory-stone')).toHaveCount(3);
+  await expect(page.locator('.hex-victory-stone .hex-cell-face').first()).toHaveCSS('animation-name', 'hex-victory-wave');
+  for (const [cell, delay] of [['R3C1', '0s'], ['R3C2', '0.26s'], ['R2C3', '0.52s']]) {
+    await expect(page.getByRole('button', { name: 'Cell ' + cell + ' Player 1 Piece' }).locator('svg')).toHaveCSS('animation-delay', delay);
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-victory-chime', 'played');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(result).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.hex-victory-stone .hex-cell-face').first()).toHaveCSS('animation-name', 'none');
   for (const cell of ['R3C1', 'R3C2', 'R2C3'])
     await expect(page.getByRole('button', { name: 'Cell ' + cell + ' Player 1 Piece' })).toHaveCSS('opacity', '1');
   await expect(page.getByRole('button', { name: 'Cell R1C3 Player 1 Piece' })).toHaveCSS('opacity', '0.7');
