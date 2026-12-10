@@ -293,7 +293,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, loggedInUs
 
   return (
     <div
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
+      className="hex-dialog-overlay fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
       role="dialog" aria-modal="true" aria-labelledby="profile-modal-title" onClick={onClose}
     >
       <div

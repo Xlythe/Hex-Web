@@ -83,6 +83,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
   const {
     gameController,
     gameOptions,
+    localGameOptions,
     currentDisplayState,
     startGame: startGameFromGameSession,
   } = useGameSession();
@@ -136,7 +137,7 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
     if (
       typeof Notification !== 'undefined' &&
       notificationPermission === "granted" &&
-      gameOptions.chatNotificationsEnabled &&
+      localGameOptions.chatNotificationsEnabled &&
       (!document.hasFocus || !document.hasFocus()) &&
       isOpponentAction
     ) {
@@ -146,36 +147,26 @@ export const OnlinePlayManagerProvider: React.FC<OnlinePlayManagerProviderProps>
         notification.close();
       };
     }
-  }, [notificationPermission, gameOptions.chatNotificationsEnabled]);
-
-  useEffect(() => {
-    if (onlineGameSessionId && typeof Notification !== 'undefined' && Notification.permission === "default") {
-      Notification.requestPermission().then(permission => {
-        setNotificationPermission(permission);
-      });
-    }
-  }, [onlineGameSessionId]);
+  }, [notificationPermission, localGameOptions.chatNotificationsEnabled]);
 
   const requestBrowserNotificationPermission = useCallback(async () => {
-    if (typeof Notification !== 'undefined') {
-      if (Notification.permission === 'denied') {
-        setOnlineGameStatusMessage("Notification permission is denied by your browser. Please update your browser settings if you wish to enable them.");
-        return;
-      }
+    if (typeof Notification === 'undefined') return false;
+    try {
       const permission = await Notification.requestPermission();
       setNotificationPermission(permission);
-      if (permission === 'granted') {
-        setOnlineGameStatusMessage("Notifications enabled!");
-        showNotification("Hex Notifications", "You will now receive game notifications.", "hex-permission-granted", false);
-      } else if (permission === 'denied') {
-        setOnlineGameStatusMessage("Notifications denied. You can change this in your browser settings.");
-      } else {
-        setOnlineGameStatusMessage("Notification permission not granted.");
-      }
-    } else {
-      setOnlineGameStatusMessage("Browser notifications are not supported by your browser.");
+      return permission === 'granted';
+    } catch {
+      setNotificationPermission(Notification.permission);
+      return false;
     }
-  }, [showNotification]);
+  }, []);
+
+  useEffect(() => {
+    if (typeof Notification === 'undefined') return;
+    const updatePermission = () => setNotificationPermission(Notification.permission);
+    window.addEventListener('focus', updatePermission);
+    return () => window.removeEventListener('focus', updatePermission);
+  }, []);
 
 
   const _updatePlayerListAndOpponentActivity = useCallback((playerList: IgPlayerInfo[] | undefined) => {

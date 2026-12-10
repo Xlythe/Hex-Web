@@ -7,24 +7,18 @@ test.skip(!process.env.HEX_TEST_SITE && process.env.VITE_USE_REAL_API !== 'true'
 // the deployed mirror rather than the in-browser mock.
 const setup = async (page: Page, nickname: string) => {
   await page.goto('/');
-  await page.getByRole('button', {name: 'Play', exact: true}).click();
-  await page.getByRole('button', { name: 'Open Settings' }).click();
-  const profiles = page.getByRole('button', { name: /Player Profiles/ });
-  if ((await profiles.getAttribute('aria-expanded')) !== 'true') await profiles.click();
-  await page.locator('input[name="player2ControlType"][value="online"]').check();
-  await page.getByRole('button', { name: 'Apply Settings' }).click();
+  await page.getByRole('button', { name: 'Online', exact: true }).click();
   await page.getByRole('button', { name: 'Sign Up' }).click();
   await page.getByLabel(/Nickname/).fill(nickname);
   await page.getByLabel(/^Password/).fill(randomUUID());
-  await page.getByLabel(/Email/).fill(`${nickname.toLowerCase()}@example.com`);
   await page.getByRole('dialog').getByRole('button', { name: 'Sign Up', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Open user profile menu' })).toBeVisible({ timeout: 20_000 });
 };
 
-test('two real clients can join, start, move, and chat', async ({ browser }) => {
+test('two real clients can join, start, move, and chat', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
-  const hostContext = await browser.newContext();
-  const guestContext = await browser.newContext();
+  const hostContext = await browser.newContext({ baseURL });
+  const guestContext = await browser.newContext({ baseURL });
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
   const suffix = Date.now().toString(36);

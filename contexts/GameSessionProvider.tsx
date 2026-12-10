@@ -86,6 +86,8 @@ export interface CurrentDisplayState {
 export interface GameSessionContextType {
   /** Current game options (board size, timer, player profiles, etc.). Persisted to localStorage. */
   gameOptions: GameOptions;
+  localGameOptions: GameOptions;
+  setOnlineMode: (enabled: boolean) => void;
   /**
    * Function to update game options. Changes are persisted.
    * @returns The newly updated GameOptions object.
@@ -167,7 +169,12 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
   const { loggedInUser } = useAuth(); // Hook to get the current authenticated user details.
 
   // State for game options, loaded from localStorage or defaults.
-  const [gameOptions, setGameOptionsInternal] = useState<GameOptions>(() => GameOptions.load());
+  const [localGameOptions, setGameOptionsInternal] = useState(() => GameOptions.load());
+  const [onlineOptions, setOnlineOptions] = useState<GameOptions | null>(null);
+  const setOnlineMode = useCallback((enabled: boolean) => {
+    setOnlineOptions(enabled ? localGameOptions.forOnlinePlay() : null);
+  }, [localGameOptions]);
+  const gameOptions = onlineOptions ?? localGameOptions;
 
   // State for the main game logic controller. Initialized based on gameOptions.
   const [gameController, setGameController] = useState<GameController | null>(null);
@@ -269,14 +276,14 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
     newPlayer2ControlType: PlayerControlType, newAiDifficulty: AiDifficulty,
     newChatNotificationsEnabled: boolean // Added 10th argument
   ): GameOptions => {
-    const newOptions = gameOptions.updateAndSave(
+    const newOptions = localGameOptions.updateAndSave(
       newBoardSize, newTimerSettings, newSwapRuleEnabled, newP1Profile, newP2Profile,
       newThemeMode, newPlayer2LocalName, newPlayer2ControlType, newAiDifficulty,
       newChatNotificationsEnabled // Pass the 10th argument
     );
     setGameOptionsInternal(newOptions); // Update internal state to reflect new options.
     return newOptions;
-  }, [gameOptions]); 
+  }, [localGameOptions]);
 
 
   /**
@@ -505,6 +512,8 @@ export const GameSessionProvider: React.FC<GameSessionProviderProps> = ({ childr
   // Assemble the context value to be provided to consumers.
   const contextValue: GameSessionContextType = {
     gameOptions,
+    localGameOptions,
+    setOnlineMode,
     updateGameOptionsAndSave,
     gameController,
     currentDisplayState,

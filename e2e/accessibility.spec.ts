@@ -28,7 +28,7 @@ for (const theme of ['light', 'dark']) {
     expect((Math.max(ink, surface) + .05) / (Math.min(ink, surface) + .05)).toBeGreaterThanOrEqual(4.5);
   });
 
-  test(`clock and player labels are readable in the ${theme} theme`, async ({ page }) => {
+  test(`clock and player labels are readable in the ${theme} theme`, async ({ page }, testInfo) => {
     await page.addInitScript(mode => {
       localStorage.setItem('hexGameThemeMode', mode);
       localStorage.setItem('hexPlayer2ControlType', 'human');
@@ -52,7 +52,8 @@ for (const theme of ['light', 'dark']) {
     const box = (await clock.boundingBox())!;
     const stripe = (await ribbon.boundingBox())!;
     // Read the painted ends of the ribbon, including the shading behind each label.
-    for (const x of [stripe.x + 2, stripe.x + stripe.width - 3]) {
+    const leftInset = testInfo.project.name === 'phone-portrait' ? 8 : 2;
+    for (const x of [stripe.x + leftInset, stripe.x + stripe.width - 3]) {
       const pixel = await screenshotPixels(page, {x: Math.floor(x), y: Math.floor(stripe.y + stripe.height / 2), width: 1, height: 1});
       expect(1.05 / (luminance(pixel.slice(0, 3).join(' ')) + .05)).toBeGreaterThanOrEqual(4.5);
     }

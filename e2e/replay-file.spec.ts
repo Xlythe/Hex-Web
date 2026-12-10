@@ -33,6 +33,7 @@ test('a played win highlights only the minimum chain and exports the same finish
   for (const cell of ['R3C1', 'R3C2', 'R2C3'])
     await expect(page.getByRole('button', { name: 'Cell ' + cell + ' Player 1 Piece' })).toHaveCSS('opacity', '1');
   await expect(page.getByRole('button', { name: 'Cell R1C3 Player 1 Piece' })).toHaveCSS('opacity', '0.7');
+  await expect(page.getByLabel('Import replay')).toHaveCount(0);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export replay' }).click();
   const file = await download;
@@ -53,7 +54,7 @@ test('dropping an Android replay on the home screen plays the first stone', asyn
   await expect(page.getByRole('button', {name: 'Open Chat'})).toHaveCount(0);
 });
 
-test('swap changes each player’s edges and preserves the opening stone on screen', async ({page}) => {
+test('swap changes each player’s edges and preserves the opening stone on screen', async ({page}, testInfo) => {
   await page.addInitScript(() => {
     localStorage.setItem('hexGameLastBoardSize', '3');
     localStorage.setItem('hexPlayer2ControlType', 'human');
@@ -64,21 +65,23 @@ test('swap changes each player’s edges and preserves the opening stone on scre
   const tile = (cell: string, owner: string) =>
     page.getByRole('button', {name: 'Cell ' + cell + ' ' + owner});
   const banner = page.locator('.hex-turn-banner');
-  const ribbon = page.locator('.hex-turn-banner[data-side="1"], .board-side-ribbon:visible');
+  const portrait = testInfo.project.name === 'phone-portrait';
+  const ribbon = portrait ? banner : page.locator('.hex-turn-banner[data-side="1"], .board-side-ribbon:visible');
+  const colorProperty = portrait ? 'border-inline-start-color' : 'background-color';
   const starter = await banner.locator('span').innerText();
-  const firstColor = await ribbon.evaluate(el => getComputedStyle(el).backgroundColor);
+  const firstColor = await ribbon.evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), colorProperty);
   await tile('R1C2', 'Empty').click();
-  const secondColor = await ribbon.evaluate(el => getComputedStyle(el).backgroundColor);
+  const secondColor = await ribbon.evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), colorProperty);
   const responder = await banner.locator('span').innerText();
   await tile('R1C2', 'Player 1 Piece').click();
   await expect(banner).toContainText(starter);
-  await expect(ribbon).toHaveCSS('background-color', secondColor);
+  await expect(ribbon).toHaveCSS(colorProperty, secondColor);
   await expect(tile('R1C2', 'Player 1 Piece').locator('polygon')).toHaveCSS('fill', firstColor);
   for (const cell of ['R1C1', 'R2C2', 'R2C1', 'R3C3', 'R3C1']) {
     await tile(cell, 'Empty').click();
     if (cell === 'R1C1') {
       await expect(banner).toContainText(responder);
-      await expect(ribbon).toHaveCSS('background-color', firstColor);
+      await expect(ribbon).toHaveCSS(colorProperty, firstColor);
       await expect(tile(cell, 'Player 2 Piece').locator('polygon')).toHaveCSS('fill', secondColor);
     }
   }

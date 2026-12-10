@@ -40,8 +40,9 @@ const screenshot = async (page: Page, name: string) => {
 };
 
 const scrollDialogToBottom = async (page: Page) => {
-  await page.getByRole('dialog').locator('.overflow-y-auto').first().evaluate(element => {
-    element.scrollTop = element.scrollHeight;
+  await page.getByRole('dialog').evaluate(dialog => {
+    const scroller = dialog.querySelector('.overflow-y-auto') ?? dialog;
+    scroller.scrollTop = scroller.scrollHeight;
   });
 };
 
@@ -50,7 +51,7 @@ const openSettings = async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Game Settings' })).toBeVisible();
 };
 
-const chooseOpponent = async (page: Page, type: 'human' | 'online') => {
+const chooseOpponent = async (page: Page, type: 'human') => {
   await openSettings(page);
   const profilesSection = page.getByRole('button', { name: /Player Profiles/ });
   if ((await profilesSection.getAttribute('aria-expanded')) !== 'true') {
@@ -61,7 +62,11 @@ const chooseOpponent = async (page: Page, type: 'human' | 'online') => {
 };
 
 const configureOnlinePlay = async (page: Page) => {
-  await chooseOpponent(page, 'online');
+  const exit = page.getByRole('button', { name: 'Exit', exact: true });
+  if (await exit.isVisible()) await exit.click();
+  await page.getByRole('button', { name: 'Online', exact: true }).click();
+  const confirm = page.getByRole('button', { name: 'Play online', exact: true });
+  if (await confirm.isVisible()) await confirm.click();
   await expect(
     page.getByRole('heading', { name: 'Online Play Requires Login' }),
   ).toBeVisible();
@@ -71,7 +76,6 @@ const createAccount = async (page: Page, nickname = 'VisualTester') => {
   await page.getByRole('button', { name: 'Sign Up' }).click();
   await page.getByLabel(/Nickname/).fill(nickname);
   await page.getByLabel(/^Password/).fill('correct horse battery staple');
-  await page.getByLabel(/Email/).fill(`${nickname}@example.com`);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Sign Up', exact: true })
@@ -105,6 +109,11 @@ test('local game page', async ({ page }, testInfo) => {
   const ribbon = (await page.locator('.hex-turn-banner').boundingBox())!;
   const board = (await page.locator('.hex-board').boundingBox())!;
   const card = (await page.locator('.hex-game-card').boundingBox())!;
+  if (testInfo.project.name === 'phone-portrait') {
+    expect(ribbon.y + ribbon.height).toBeLessThanOrEqual(board.y);
+    await expect(page.getByRole('group', { name: 'Game actions' })).toBeInViewport({ ratio: 1 });
+    return;
+  }
   const edge = viewport.width > 1024 ? card.x + 1 : 0;
   expect(Math.abs(ribbon.x - edge)).toBeLessThan(1);
   expect(Math.abs(ribbon.x + ribbon.width - (viewport.width - edge))).toBeLessThan(1);
@@ -231,6 +240,44 @@ test('wheel flick carries farther than a paused drag and snaps to a sector', asy
   }
 });
 
+test('a fast reverse wheel fling keeps moving after a second and slows into a face', async ({ page, context }) => {
+  const wheel = page.locator('.hex-wheel');
+  const box = (await wheel.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2, radius = box.width * .32;
+  const input = await context.newCDPSession(page);
+  const start = await page.evaluate(() => performance.timeOrigin + performance.now());
+  for (const [i, angle] of [0, -.4, -.8, -1.2].entries()) {
+    await input.send('Input.dispatchMouseEvent', {
+      type: i === 0 ? 'mousePressed' : 'mouseMoved', button: 'left', buttons: 1, clickCount: 1,
+      x: x + radius * Math.sin(angle), y: y - radius * Math.cos(angle), timestamp: (start + 32 * i) / 1000,
+    });
+  }
+  await input.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1,
+    x: x + radius * Math.sin(-1.2), y: y - radius * Math.cos(-1.2), timestamp: (start + 100) / 1000 });
+  const art = wheel.locator('svg');
+  await expect.poll(() => art.evaluate(svg => svg.getAnimations().length)).toBe(1);
+  const motion = await art.evaluate(svg => {
+    const animation = svg.getAnimations()[0];
+    animation.pause();
+    const duration = Number(animation.effect!.getComputedTiming().duration);
+    const angleAt = (ms: number) => {
+      animation.currentTime = ms;
+      const matrix = new DOMMatrix(getComputedStyle(svg).transform);
+      return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+    };
+    const turn = (ms: number) => (angleAt(ms + 50) - angleAt(ms) + 540) % 360 - 180;
+    const middle = turn(1000), end = turn(duration - 100);
+    animation.finish();
+    return { middle, end, duration, destination: parseFloat(svg.style.transform.slice(7)) };
+  });
+  expect(motion.duration).toBeGreaterThan(1500);
+  expect(motion.destination).toBeLessThan(-360);
+  expect(Math.abs(motion.destination % 60)).toBe(0);
+  expect(motion.middle).toBeLessThan(-4);
+  expect(motion.end).toBeGreaterThan(motion.middle);
+  expect(motion.end).toBeLessThan(0);
+});
+
 test('board actions undo, confirm restart and resume after exit', async ({ page }) => {
   const cell = page.getByRole('button', { name: /^Cell R1C1 / });
   const undo = page.getByRole('button', { name: 'Undo last move' });
@@ -311,7 +358,7 @@ test('online login-required, login, and signup pages', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Sign Up' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Sign Up for Online Play' }),
+    page.getByRole('heading', { name: 'Create account' }),
   ).toBeVisible();
   await screenshot(page, 'signup');
 });
@@ -444,14 +491,12 @@ test('main menu opens and closes the board', async ({ page }) => {
 test('all six home menu sectors open their destinations', async ({page}) => {
   for (const [sector, destination] of [
     ['settings', 'Game Settings'], ['online', 'Login'], ['replay', 'Import replay'],
-    ['help', 'Game Rules'], ['account', 'Player records'], ['play', 'Cell R1C1 Empty'],
+    ['help', 'Game Rules'], ['account', 'Leaderboard'], ['play', 'Cell R1C1 Empty'],
   ]) {
     await page.goto('/');
     await page.locator('.hex-wheel-' + sector).click();
-    if (sector === 'play' || sector === 'online') {
+    if (sector === 'play' || sector === 'online' || sector === 'replay') {
       await expect(page.getByRole('button', {name: destination, exact:true})).toBeVisible();
-    } else if (sector === 'replay') {
-      await expect(page.getByLabel(destination)).toBeVisible();
     } else {
       await expect(page.getByRole('heading', {name: destination, exact:true})).toBeVisible();
     }
@@ -466,10 +511,10 @@ test('home menu wheel hover and records dismissal', async ({page, isMobile}) => 
     await expect(account.locator('.wheel-wedge')).toHaveCSS('fill', 'rgb(200, 214, 223)');
   }
   await account.click();
-  const close = page.getByRole('button', {name: 'Close player records'});
+  const close = page.getByRole('button', {name: 'Close leaderboard'});
   const bounds = (await close.boundingBox())!;
   expect(Math.min(bounds.height, bounds.width)).toBeGreaterThanOrEqual(44);
-  await page.getByRole('heading', {name: 'Player records'}).click();
+  await page.getByRole('heading', {name: 'Leaderboard'}).click();
   await expect(close).toBeVisible();
   await page.mouse.click(1, 1);
   await expect(close).toHaveCount(0);
@@ -525,8 +570,12 @@ test.describe('two online clients', () => {
         await expect(client.locator('.board-side-ribbon')).toHaveCSS('background-color', 'rgb(75, 165, 226)');
         await expect(client.getByRole('timer')).toHaveAccessibleName('Time left for ' + names[1]);
         await expect(client.locator('.hex-turn-banner strong')).toHaveText(client === guest ? 'Your turn' : "Opponent's turn");
-        await expect(client.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
-        await expect(client.locator('.board-side-ribbon')).toBeVisible();
+        if (testInfo.project.name === 'phone-portrait') {
+          await expect(client.locator('.hex-turn-banner')).toHaveCSS('border-inline-start-color', 'rgb(75, 165, 226)');
+        } else {
+          await expect(client.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
+          await expect(client.locator('.board-side-ribbon')).toBeVisible();
+        }
         await expect(client.getByText("It's your turn!", {exact: true})).toHaveCount(0);
         await client.mouse.move(1, 1);
         await screenshot(client, client === guest ? 'online-player-two-turn' : 'online-opponent-turn');

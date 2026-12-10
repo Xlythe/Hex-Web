@@ -37,6 +37,8 @@ def init(db):
       CREATE TABLE IF NOT EXISTS play_targets(
           uid TEXT NOT NULL REFERENCES play_accounts(uid), achievement TEXT NOT NULL,
           web_steps INTEGER NOT NULL, target INTEGER NOT NULL, PRIMARY KEY(uid,achievement));
+      CREATE TABLE IF NOT EXISTS leaderboard_hidden_matches(
+          sid TEXT PRIMARY KEY REFERENCES games(sid));
       CREATE INDEX IF NOT EXISTS event_history_type ON events(sid,type,stamp);
     """)
 
@@ -80,7 +82,9 @@ def standings(db, root):
           SELECT u.name,1500+SUM(r.rating_delta) AS score,COUNT(*) AS played,
                  SUM(r.outcome='WIN') AS wins
           FROM results r JOIN users u USING(uid) JOIN games g USING(sid)
-          WHERE json_extract(g.options,'$.scored')='1' GROUP BY u.uid)
+          WHERE json_extract(g.options,'$.scored')='1'
+            AND NOT EXISTS (SELECT 1 FROM leaderboard_hidden_matches h WHERE h.sid=r.sid)
+          GROUP BY u.uid)
         SELECT *,RANK() OVER (ORDER BY score DESC) AS rank FROM scores
         ORDER BY score DESC,name COLLATE NOCASE LIMIT 100""")
     for row in rows:

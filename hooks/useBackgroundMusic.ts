@@ -1,172 +1,76 @@
-
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { safeStorageJson, safeStorageSet } from '../storage';
 
-const MUSIC_STORAGE_KEY = 'hexGameMusicEnabledV1'; // Added V1 for potential future preference changes
+const MUSIC_STORAGE_KEY = 'hexGameMusicEnabledV1';
 const MUSIC_URL = new URL('../audio/board.mp3', import.meta.url).href;
-const DEFAULT_VOLUME = 0.3;
-const FADE_INTERVAL_MS = 50;
-const FADE_STEP = 0.05;
+const MUSIC_VOLUME = 0.3;
 
 export const useBackgroundMusic = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const fadeIntervalRef = useRef<number | null>(null);
-
-  const [isMusicGloballyEnabled, setIsMusicGloballyEnabled] = useState<boolean>(() => {
-    return safeStorageJson(MUSIC_STORAGE_KEY, true);
-  });
-
-  const [isActuallyPlaying, setIsActuallyPlaying] = useState<boolean>(false);
-  const [playbackFailedDueToNoInteraction, setPlaybackFailedDueToNoInteraction] = useState<boolean>(false);
-
+  const fadeFrame = useRef(0);
+  const shouldPlay = useRef(false);
+  const pendingPlay = useRef(false);
+  const [isMusicEnabled, setMusicEnabled] = useState(() => safeStorageJson(MUSIC_STORAGE_KEY, true));
 
   useEffect(() => {
-    if (!audioRef.current) {
-      try {
-        audioRef.current = new Audio(MUSIC_URL);
-        audioRef.current.loop = true;
-        audioRef.current.volume = 0; // Start muted, will fade in
-      } catch (error) {
-        console.error("Error creating audio element:", error);
-      }
-    }
-    
-    const currentAudioElement = audioRef.current; 
-
+    const audio = new Audio(MUSIC_URL);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = 0;
+    audioRef.current = audio;
     return () => {
-      if (currentAudioElement) {
-        currentAudioElement.pause();
-      }
-      if (fadeIntervalRef.current) {
-        clearInterval(fadeIntervalRef.current);
-      }
+      cancelAnimationFrame(fadeFrame.current);
+      shouldPlay.current = false;
+      pendingPlay.current = false;
+      audio.pause();
+      audioRef.current = null;
     };
   }, []);
 
-  const clearFadeInterval = useCallback(() => {
-    if (fadeIntervalRef.current) {
-      clearInterval(fadeIntervalRef.current);
-      fadeIntervalRef.current = null;
-    }
+  const fadeTo = useCallback((audio: HTMLAudioElement, volume: number, duration: number) => {
+    cancelAnimationFrame(fadeFrame.current);
+    const from = audio.volume;
+    const started = performance.now();
+    const step = (now: number) => {
+      const progress = Math.max(0, Math.min((now - started) / duration, 1));
+      audio.volume = from + (volume - from) * progress;
+      if (progress < 1) fadeFrame.current = requestAnimationFrame(step);
+      else if (volume === 0) audio.pause();
+    };
+    fadeFrame.current = requestAnimationFrame(step);
   }, []);
 
-  const fadeIn = useCallback(() => {
-    clearFadeInterval();
-    if (!audioRef.current || !isMusicGloballyEnabled) {
-      if (!isMusicGloballyEnabled && audioRef.current && !audioRef.current.paused) {
-          audioRef.current.pause();
-          setIsActuallyPlaying(false);
-      }
-      // If globally disabled, any previous interaction failure is no longer relevant for a retry.
-      setPlaybackFailedDueToNoInteraction(false);
-      return;
-    }
-
-    // If music is already playing at target volume and no interaction issue, do nothing.
-    if (audioRef.current.volume >= DEFAULT_VOLUME && !audioRef.current.paused && !playbackFailedDueToNoInteraction) {
-        setIsActuallyPlaying(true);
-        return;
-    }
-    
-    audioRef.current.volume = 0; 
-    audioRef.current.play().then(() => {
-      setIsActuallyPlaying(true);
-      setPlaybackFailedDueToNoInteraction(false); // Playback succeeded, clear flag.
-      fadeIntervalRef.current = setInterval(() => {
-        if (audioRef.current && audioRef.current.volume < DEFAULT_VOLUME) {
-          const newVolume = Math.min(audioRef.current.volume + FADE_STEP, DEFAULT_VOLUME);
-          audioRef.current.volume = newVolume;
-          if (newVolume >= DEFAULT_VOLUME) {
-            clearFadeInterval();
-          }
-        } else {
-          clearFadeInterval(); 
-        }
-      }, FADE_INTERVAL_MS) as unknown as number;
-    }).catch(error => {
-      if (error.name === 'NotAllowedError' || (error.message && error.message.toLowerCase().includes("user didn't interact"))) {
-        console.warn("Background music play attempt failed. User interaction may be required.", error.message);
-        setPlaybackFailedDueToNoInteraction(true);
-      } else {
-        console.error("Error playing background music:", error);
-        // For other errors, don't set the interaction flag as retrying after interaction might not help.
-      }
-      setIsActuallyPlaying(false);
-    });
-  }, [isMusicGloballyEnabled, clearFadeInterval, playbackFailedDueToNoInteraction]);
-
-  const fadeOut = useCallback(() => {
-    clearFadeInterval();
-    if (!audioRef.current || audioRef.current.volume === 0) {
-      if(audioRef.current && audioRef.current.paused === false) audioRef.current.pause();
-      setIsActuallyPlaying(false);
-      return;
-    }
-
-    fadeIntervalRef.current = setInterval(() => {
-      if (audioRef.current && audioRef.current.volume > 0) {
-        const newVolume = Math.max(audioRef.current.volume - FADE_STEP, 0);
-        audioRef.current.volume = newVolume;
-        if (newVolume <= 0) {
-          audioRef.current.pause();
-          setIsActuallyPlaying(false);
-          clearFadeInterval();
-        }
-      } else {
-        if(audioRef.current) audioRef.current.pause();
-        setIsActuallyPlaying(false);
-        clearFadeInterval();
-      }
-    }, FADE_INTERVAL_MS) as unknown as number;
-  }, [clearFadeInterval]);
-
-  const toggleMusicPreference = useCallback(() => {
-    const newPreference = !isMusicGloballyEnabled;
-    setIsMusicGloballyEnabled(newPreference);
-    safeStorageSet(MUSIC_STORAGE_KEY, JSON.stringify(newPreference));
-  }, [isMusicGloballyEnabled]);
-
-
   const startBackgroundMusic = useCallback(() => {
-    if (isMusicGloballyEnabled && audioRef.current) {
-      // Attempt to play if:
-      // 1. It's currently paused.
-      // 2. Volume is significantly lower than target (might be mid-fade-out).
-      // 3. Playback previously failed and requires user interaction (flag is true).
-      if (audioRef.current.paused || audioRef.current.volume < DEFAULT_VOLUME * 0.95 || playbackFailedDueToNoInteraction) {
-         fadeIn();
-      } else if (!isActuallyPlaying) { // Volume is fine, not paused, but state indicates not playing
-         setIsActuallyPlaying(true); // Sync state
-      }
-    }
-  }, [isMusicGloballyEnabled, fadeIn, isActuallyPlaying, playbackFailedDueToNoInteraction]);
+    const audio = audioRef.current;
+    if (!audio || (shouldPlay.current && !audio.paused)) return;
+    shouldPlay.current = true;
+    if (pendingPlay.current) return;
+    pendingPlay.current = true;
+    cancelAnimationFrame(fadeFrame.current);
+    void audio.play().then(() => {
+      if (audioRef.current !== audio) return;
+      pendingPlay.current = false;
+      if (shouldPlay.current) fadeTo(audio, MUSIC_VOLUME, 400);
+      else audio.pause();
+    }).catch(() => {
+      if (audioRef.current === audio) pendingPlay.current = false;
+    });
+  }, [fadeTo]);
 
   const stopBackgroundMusic = useCallback(() => {
-    // Also clear the interaction failure flag when explicitly stopping, 
-    // as the next attempt to start should be fresh.
-    setPlaybackFailedDueToNoInteraction(false); 
-    if (isActuallyPlaying || (audioRef.current && audioRef.current.volume > 0)) {
-       fadeOut();
-    } else if (audioRef.current && !audioRef.current.paused) { 
-       audioRef.current.pause();
-       setIsActuallyPlaying(false);
-    }
-  }, [isActuallyPlaying, fadeOut]);
-  
+    const audio = audioRef.current;
+    if (!audio || !shouldPlay.current) return;
+    shouldPlay.current = false;
+    fadeTo(audio, 0, 320);
+  }, [fadeTo]);
+
+  const toggleMusicPreference = useCallback(() => {
+    setMusicEnabled(value => !value);
+  }, []);
+
   useEffect(() => {
-    if (!isMusicGloballyEnabled) {
-      stopBackgroundMusic(); 
-    }
-    // The decision to start music if isMusicGloballyEnabled is true
-    // is handled by the useEffect in AppContent based on game state.
-  }, [isMusicGloballyEnabled, stopBackgroundMusic]);
+    safeStorageSet(MUSIC_STORAGE_KEY, JSON.stringify(isMusicEnabled));
+  }, [isMusicEnabled]);
 
-
-  return {
-    isMusicEnabled: isMusicGloballyEnabled,
-    isMusicPlaying: isActuallyPlaying,
-    toggleMusicPreference,
-    startBackgroundMusic,
-    stopBackgroundMusic,
-  };
+  return { isMusicEnabled, toggleMusicPreference, startBackgroundMusic, stopBackgroundMusic };
 };

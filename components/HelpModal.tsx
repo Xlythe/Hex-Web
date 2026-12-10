@@ -1,5 +1,5 @@
 import React from 'react';
-import { CloseIcon } from '../icons/CloseIcon';
+import { Dialog } from './Dialog';
 
 /**
  * @file HelpModal.tsx
@@ -23,23 +23,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, player1Color, pl
   if (!isOpen) return null;
 
   return (
-    <div 
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
-      role="dialog" // Identifies the element as a dialog window.
-      aria-modal="true" // Indicates that content outside the dialog is inert.
-      aria-labelledby="help-modal-title" // Associates the dialog with its title for screen readers.
-      onClick={onClose} // Allow closing the modal by clicking on the overlay.
-    >
-      <div 
-        className="game-rules bg-theme-card-bg-light dark:bg-theme-card-bg-dark p-6 rounded-lg shadow-xl max-w-lg w-full text-theme-text-primary dark:text-theme-icon-dark overflow-y-auto max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()} // Prevent clicks inside the modal from closing it.
-      >
-        <div className="flex justify-between items-center mb-6">
-          <h2 id="help-modal-title" className="text-2xl font-bold">Game Rules</h2>
-          <button onClick={onClose} aria-label="Close help" className="p-1 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark transition-colors focus:outline-none focus:ring-0">
-            <CloseIcon className="w-6 h-6" />
-          </button>
-        </div>
+    <Dialog title="Game Rules" closeLabel="Close help" onClose={onClose} className="game-rules">
         <div className="space-y-4 text-sm">
           {/* Objective Section */}
           <section>
@@ -91,8 +75,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, player1Color, pl
               </button>
             </div>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };
 

@@ -43,7 +43,6 @@ interface SettingsModalProps {
   settingsChatNotificationsEnabled: boolean; // New prop for chat notification preference
   onChatNotificationsEnabledChange: (enabled: boolean) => void; // New prop for handling change
   browserNotificationPermission: NotificationPermission; // New prop for current browser permission
-  onRequestBrowserNotificationPermission: () => Promise<void>; // New prop to request permission
   settingsError: string | null;
   minBoardSize: number;
   maxBoardSize: number;
@@ -79,7 +78,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   settingsDurationPerGame, onDurationPerGameChange,
   settingsIncrementSeconds, onIncrementSecondsChange,
   settingsChatNotificationsEnabled, onChatNotificationsEnabledChange, // Destructure new props
-  browserNotificationPermission, onRequestBrowserNotificationPermission, // Destructure new props
+  browserNotificationPermission,
   settingsError,
   minBoardSize, maxBoardSize,
   minTimerDurationPerTurn, maxTimerDurationPerTurn,
@@ -191,7 +190,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
   }
 
   return (
-    <dialog ref={dialog} className="settings-dialog" aria-labelledby="settings-modal-title"
+    <dialog ref={dialog} className="settings-dialog hex-dialog" aria-labelledby="settings-modal-title"
       onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="settings-sheet">
         <div className="settings-heading">
@@ -332,7 +331,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                 <fieldset>
                                     <legend className={`${labelBaseClasses} mb-1`}>Control</legend>
                                     <div className="settings-choices">
-                                        {(Object.values(PlayerControlType) as PlayerControlType[]).map(type => (
+                                        {[PlayerControlType.HUMAN, PlayerControlType.AI].map(type => (
                                             <label key={type}>
                                                 <input type="radio" name="player2ControlType" value={type} checked={player2ControlType === type}
                                                     onChange={(e) => onPlayer2ControlTypeChange(e.target.value as PlayerControlType)} />
@@ -359,7 +358,7 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                                     <fieldset className="mt-2">
                                         <legend className={`${labelBaseClasses} mb-1`}>AI Difficulty</legend>
                                         <div className="settings-choices">
-                                            {(Object.values(AiDifficulty) as AiDifficulty[]).map(level => (
+                                            {[AiDifficulty.EASY, AiDifficulty.MEDIUM, AiDifficulty.HARD].map(level => (
                                                 <label key={level}>
                                                     <input type="radio" name="aiDifficulty" value={level} checked={aiDifficulty === level} onChange={onAiDifficultyChange} />
                                                     <span className="text-sm capitalize">{level}</span>
@@ -403,32 +402,14 @@ const SettingsModalComponent: React.FC<SettingsModalProps> = ({
                             <label className="flex items-center space-x-2 cursor-pointer">
                                 <input
                                 type="checkbox"
-                                checked={settingsChatNotificationsEnabled}
+                                checked={settingsChatNotificationsEnabled && browserNotificationPermission === 'granted'}
                                 onChange={(e) => onChatNotificationsEnabledChange(e.target.checked)}
-                                disabled={browserNotificationPermission === 'denied'}
                                 className="form-checkbox h-4 w-4 text-indigo-600 dark:text-yellow-500 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 dark:focus:ring-yellow-600 bg-theme-card-bg-light dark:bg-theme-card-bg-dark disabled:opacity-70"
                                 />
-                                <span className={`text-sm ${browserNotificationPermission === 'denied' ? 'opacity-70' : ''}`}>
+                                <span className="text-sm">
                                 Enable Online Turn and Chat Notifications
                                 </span>
                             </label>
-                            <p className="mt-1 text-xs text-theme-text-subtle">
-                                Browser permission:
-                                {browserNotificationPermission === 'granted' && <span className="text-green-600 dark:text-green-400"> Granted</span>}
-                                {browserNotificationPermission === 'denied' && <span className="text-red-600 dark:text-red-400"> Denied (Change in browser settings)</span>}
-                                {browserNotificationPermission === 'default' && (
-                                <>
-                                    <span> Not Granted. </span>
-                                    <button
-                                    type="button"
-                                    onClick={onRequestBrowserNotificationPermission}
-                                    className="text-indigo-600 hover:text-indigo-500 dark:text-yellow-500 dark:hover:text-yellow-400 underline"
-                                    >
-                                    Request Permission
-                                    </button>
-                                </>
-                                )}
-                            </p>
                         </div>
                     </div>
                 )}

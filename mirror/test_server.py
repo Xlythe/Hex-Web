@@ -242,6 +242,19 @@ class MirrorTest(unittest.TestCase):
                          [(r.get("name"), r.get("rank"), r.get("score"), r.get("played")) for r in rows])
         self.assertIsNone(rows[0].get("email"))
 
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO leaderboard_hidden_matches VALUES('rated')")
+            self.assertEqual(4, db.execute("SELECT count(*) FROM results").fetchone()[0])
+        self.assertEqual([], self.call("/api_standings.php").findall("player"))
+
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO games(sid,owner,board,options,created) VALUES(?,?,?,?,1)",
+                       ("new-rated", self.first["uid"], "0" * 9, '{"scored":"1"}'))
+            db.execute("INSERT INTO results VALUES('new-rated',?,'WIN',13)", (self.first["uid"],))
+        rows = self.call("/api_standings.php").findall("player")
+        self.assertEqual([("Alice", "1513", "1")],
+                         [(r.get("name"), r.get("score"), r.get("played")) for r in rows])
+
     def test_web_and_android_sessions_can_coexist_and_rotate_independently(self):
         login = dict(login="Alice", password=hashlib.md5(b"long password").hexdigest(), md5="1")
         browser = self.call("/api_login.php", **login, networkuid="browser").findtext("session_id")

@@ -1,22 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { CloseIcon } from '../icons/CloseIcon';
+import { useEffect, useState } from 'react';
+import { Dialog } from './Dialog';
 import { api } from '../api';
 import type { IgUserProfileData, LoggedInUser, Standing } from '../types';
 
 export function PlayerRecords({ user, close, account }: {
   user: LoggedInUser | null; close: () => void; account: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<'standings' | 'achievements'>('standings');
   const [rows, setRows] = useState<Standing[]>();
   const [profile, setProfile] = useState<IgUserProfileData>();
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
   useEffect(() => {
     let active = true;
     setError('');
@@ -36,14 +30,7 @@ export function PlayerRecords({ user, close, account }: {
     return () => { active = false; };
   }, [tab, user, retry]);
 
-  return <dialog ref={dialog} className="hex-records" aria-labelledby="records-title" onCancel={close}
-    onClick={event => {
-      if (event.target !== event.currentTarget) return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right ||
-          event.clientY < bounds.top || event.clientY > bounds.bottom) close();
-    }}>
-    <header><h2 id="records-title">Player records</h2><button onClick={close} aria-label="Close player records"><CloseIcon className="w-6 h-6" /></button></header>
+  return <Dialog title="Leaderboard" onClose={close} closeLabel="Close leaderboard" className="hex-records">
     <nav aria-label="Player records">
       <button aria-pressed={tab === 'standings'} onClick={() => setTab('standings')}>Standings</button>
       <button aria-pressed={tab === 'achievements'} onClick={() => setTab('achievements')}>Achievements</button>
@@ -59,5 +46,5 @@ export function PlayerRecords({ user, close, account }: {
           <ul>{profile.achievements?.map(item => <li key={item.name}><span>{item.name}</span>
             <strong>{item.unlocked ? 'Unlocked' : item.incremental ? item.steps + ' steps' : 'Locked'}</strong></li>)}</ul></>}
     <footer><button onClick={account}>{user ? 'View profile' : 'Xlythe sign in'}</button></footer>
-  </dialog>;
+  </Dialog>;
 }

@@ -5,7 +5,7 @@ test('player records opens from the wheel and offers sign-in for achievements', 
   const account = page.locator('.hex-wheel-account');
   await account.focus();
   await account.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Player records' });
+  const dialog = page.getByRole('dialog', { name: 'Leaderboard' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Standings' })).toHaveAttribute('aria-pressed', 'true');
   await dialog.getByRole('button', { name: 'Achievements' }).click();

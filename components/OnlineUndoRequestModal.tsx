@@ -57,7 +57,7 @@ const OnlineUndoRequestModal: React.FC<OnlineUndoRequestModalProps> = ({
     // - `z-[60]`: High z-index to ensure the modal appears above other content.
     // - `backdrop-blur-sm`: Applies a subtle blur to the content behind the modal.
     <div
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-[60] backdrop-blur-sm"
+      className="hex-dialog-overlay fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-[60] backdrop-blur-sm"
       role="dialog" // ARIA role indicating this is a dialog.
       aria-modal="true" // ARIA attribute indicating that content outside the dialog is inert.
       aria-labelledby="undo-request-modal-title" // Associates the dialog with its title for screen readers.

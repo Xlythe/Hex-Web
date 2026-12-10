@@ -51,8 +51,6 @@ import {
   MIN_TIMER_DURATION_PER_GAME, MAX_TIMER_DURATION_PER_GAME,
   AI_NAME,
   ALLOWED_ONLINE_GAME_DURATIONS_SECONDS, ALLOWED_INCREMENT_SECONDS,
-  DEFAULT_ONLINE_GAME_DURATION_SECONDS, DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS,
-  ALLOWED_ONLINE_SIZES, DEFAULT_ONLINE_BOARD_SIZE,
 } from './Constants';
 
 // Contexts & Hooks
@@ -68,14 +66,6 @@ import { useSoundEffects } from './hooks/useSoundEffects';
 // Logic & Engine Types
 import { GameController } from './GameController';
 import { CurrentDisplayState as DisplayState } from './contexts/GameSessionProvider';
-
-// Some browsers expose the Screen Orientation methods at runtime without
-// advertising them in every version of their DOM type definitions.
-type OrientationLockType = "any" | "natural" | "landscape" | "portrait" | "portrait-primary" | "portrait-secondary" | "landscape-primary" | "landscape-secondary";
-type ExtendedScreenOrientation = ScreenOrientation & {
-  lock?(orientation: OrientationLockType): Promise<void>;
-  unlock?(): void;
-};
 
 // Helper Component: StatusDisplay
 // Displays game status messages, replay mode, AI thinking, etc.
@@ -228,7 +218,7 @@ function ReplayFooter({ state }: { state: DisplayState }) {
 const AppContent: React.FC = () => {
   const { loggedInUser, login, signup, logout, updateProfile: updateAuthProfile, isAuthLoading } = useAuth();
   const {
-    gameOptions, updateGameOptionsAndSave, gameController, currentDisplayState, completedGames, setCompletedGames, setIsReplayListVisible,
+    gameOptions, localGameOptions, setOnlineMode, updateGameOptionsAndSave, gameController, currentDisplayState, completedGames, setCompletedGames, setIsReplayListVisible,
     enterGame, startGame, undoMove: localUndoMove, makeMove, startReplay, stopReplayAndNewGame, stopReplayAndShowList,
     getProfileForBoardSide, getCurrentTurnParticipantProfile, isReplayListVisible,
   } = useGameSession();
@@ -243,9 +233,10 @@ const AppContent: React.FC = () => {
     notificationPermission, requestBrowserNotificationPermission, // Notification related
   } = useOnlinePlay();
   const { isMusicEnabled, toggleMusicPreference, startBackgroundMusic, stopBackgroundMusic } = useBackgroundMusic();
-  const { playClickSound, isSoundEffectsEnabled, playMessageChimeSound } = useSoundEffects({ isGloballyEnabled: isMusicEnabled });
+  const { playClickSound, playVictorySound, isSoundEffectsEnabled, playMessageChimeSound } = useSoundEffects({ isGloballyEnabled: isMusicEnabled });
 
   const prevTurnCountRef = useRef<number>(currentDisplayState.turnCount);
+  const prevPhaseRef = useRef(currentDisplayState.gamePhase);
   const [browseReplays, setBrowseReplays] = useState(false);
   const [replayError, setReplayError] = useState('');
   const [menuScreen, setScreen] = useState<'menu' | 'board'>('menu');
@@ -285,7 +276,8 @@ const AppContent: React.FC = () => {
   }
 
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
-  const gameCardRef = useRef<HTMLDivElement>(null);
+  const appShellRef = useRef<HTMLDivElement>(null);
+  const replayInputRef = useRef<HTMLInputElement>(null);
 
   // Modal visibility states
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
@@ -332,41 +324,32 @@ const AppContent: React.FC = () => {
 
 
   const openSettingsModal = useCallback(() => {
-    setSettingsInputSize(String(gameOptions.boardSize));
-    setSettingsThemeMode(gameOptions.themeMode);
-    setSettingsTimerMode(gameOptions.timerSettings.mode);
-    setSettingsDurationPerTurn(String(gameOptions.timerSettings.durationPerTurn));
-    setSettingsDurationPerGame(String(gameOptions.timerSettings.durationPerGame));
-    setSettingsIncrementSeconds(String(gameOptions.timerSettings.incrementSeconds ?? 0));
-    setSettingsPlayer1Name(gameOptions.player1Profile.name);
-    setSettingsPlayer1Color(gameOptions.player1Profile.color);
-    setSettingsPlayer2Name(gameOptions.player2LocalName);
-    setSettingsPlayer2Color(gameOptions.player2Profile.color);
-    setSettingsPlayer2ControlType(gameOptions.player2ControlType);
-    setSettingsAiDifficulty(gameOptions.aiDifficulty);
-    setSettingsChatNotificationsEnabled(gameOptions.chatNotificationsEnabled);
+    setSettingsInputSize(String(localGameOptions.boardSize));
+    setSettingsThemeMode(localGameOptions.themeMode);
+    setSettingsTimerMode(localGameOptions.timerSettings.mode);
+    setSettingsDurationPerTurn(String(localGameOptions.timerSettings.durationPerTurn));
+    setSettingsDurationPerGame(String(localGameOptions.timerSettings.durationPerGame));
+    setSettingsIncrementSeconds(String(localGameOptions.timerSettings.incrementSeconds ?? 0));
+    setSettingsPlayer1Name(localGameOptions.player1Profile.name);
+    setSettingsPlayer1Color(localGameOptions.player1Profile.color);
+    setSettingsPlayer2Name(localGameOptions.player2LocalName);
+    setSettingsPlayer2Color(localGameOptions.player2Profile.color);
+    setSettingsPlayer2ControlType(localGameOptions.player2ControlType);
+    setSettingsAiDifficulty(localGameOptions.aiDifficulty);
+    setSettingsChatNotificationsEnabled(localGameOptions.chatNotificationsEnabled && notificationPermission === 'granted');
     setSettingsError(null);
     setIsSettingsModalOpen(true);
-  }, [gameOptions]); 
+  }, [localGameOptions, notificationPermission]);
 
   const closeSettingsModal = useCallback(() => setIsSettingsModalOpen(false), []);
 
-  const applySettings = useCallback(async () => {
-    const error = gameOptions.validateSettings(
+  const applySettings = useCallback(() => {
+    const error = localGameOptions.validateSettings(
       settingsInputSize, settingsTimerMode, settingsDurationPerTurn, settingsDurationPerGame, settingsIncrementSeconds,
       settingsPlayer1Name, settingsPlayer1Color, settingsPlayer2Name, settingsPlayer2Color, settingsPlayer2ControlType,
       true
     );
     if (error) { setSettingsError(error); return; }
-
-    const oldPlayer2ControlType = gameOptions.player2ControlType;
-    const newPlayer2IsOnline = settingsPlayer2ControlType === PlayerControlType.ONLINE;
-    const changedToOfflineFromOnline = oldPlayer2ControlType === PlayerControlType.ONLINE && !newPlayer2IsOnline;
-    const boardSizeChangedForOnlineGame = newPlayer2IsOnline && parseInt(settingsInputSize, 10) !== gameOptions.boardSize;
-
-    if (onlineGameSessionId && (changedToOfflineFromOnline || boardSizeChangedForOnlineGame)) {
-      await leaveOnlineGame();
-    }
 
     updateGameOptionsAndSave(
       parseInt(settingsInputSize, 10),
@@ -385,10 +368,9 @@ const AppContent: React.FC = () => {
       settingsAiDifficulty,
       settingsChatNotificationsEnabled 
     );
-    if (newPlayer2IsOnline) setScreen('board');
     closeSettingsModal();
   }, [
-    gameOptions, onlineGameSessionId, leaveOnlineGame, updateGameOptionsAndSave, closeSettingsModal,
+    localGameOptions, updateGameOptionsAndSave, closeSettingsModal,
     settingsInputSize, settingsTimerMode, settingsDurationPerTurn, settingsDurationPerGame,
     settingsIncrementSeconds, settingsPlayer1Name, settingsPlayer1Color,
     settingsPlayer2Name, settingsPlayer2Color, settingsThemeMode, settingsPlayer2ControlType, 
@@ -419,7 +401,7 @@ const AppContent: React.FC = () => {
       return;
     }
     if (gameOptions.player2ControlType === PlayerControlType.ONLINE && onlineGameSessionId) {
-      openConfirmationModal({ title: "Leave Online Game?", message: "This will end your current online game and start a new local one. Are you sure?", onConfirmAction: async () => { await leaveOnlineGame(); startGame(); }, confirmButtonText: "Leave & Reset", confirmButtonClassName: "bg-red-600 hover:bg-red-700 text-white" });
+      openConfirmationModal({ title: "Leave Online Game?", message: "This will end your current online game and start a new local one. Are you sure?", onConfirmAction: async () => { await leaveOnlineGame(); setOnlineMode(false); }, confirmButtonText: "Leave & Reset", confirmButtonClassName: "bg-red-600 hover:bg-red-700 text-white" });
       return;
     }
     if (gameController?.canUndo() || (gameController?.turnCount ?? 0) > 0) {
@@ -427,7 +409,7 @@ const AppContent: React.FC = () => {
     } else {
       startGame(); 
     }
-  }, [gameOptions.player2ControlType, onlineGameSessionId, loggedInUser, gameController, openConfirmationModal, leaveOnlineGame, startGame]);
+  }, [gameOptions.player2ControlType, onlineGameSessionId, loggedInUser, gameController, openConfirmationModal, leaveOnlineGame, startGame, setOnlineMode]);
 
   const handleStartReplayRequest = useCallback(async (gameToReplay: CompletedGameEntry) => {
     const play = () => { setScreen('board'); startReplay(gameToReplay); };
@@ -443,6 +425,7 @@ const AppContent: React.FC = () => {
   }, [gameOptions.player2ControlType, onlineGameSessionId, loggedInUser, gameController, openConfirmationModal, leaveOnlineGame, startReplay]);
 
   const handleInternalStopReplayAndNewGame = useCallback(async () => {
+    setBrowseReplays(false);
     if (gameOptions.player2ControlType === PlayerControlType.ONLINE && onlineGameSessionId) {
       await leaveOnlineGame();
     }
@@ -450,34 +433,18 @@ const AppContent: React.FC = () => {
   }, [gameOptions.player2ControlType, onlineGameSessionId, leaveOnlineGame, stopReplayAndNewGame]);
 
   const handleToggleFullScreen = useCallback(async () => {
-    const element = gameCardRef.current;
+    const element = appShellRef.current;
     if (!element) return;
-
-    const screenWithOrientation = screen.orientation as ExtendedScreenOrientation;
-
-    try {
-      if (!document.fullscreenElement) {
-        await element.requestFullscreen();
-        if (screenWithOrientation?.lock) {
-          try {
-            await screenWithOrientation.lock('landscape-primary');
-          } catch (err) {
-            console.warn('Screen orientation lock failed (landscape-primary):', err);
-            try { 
-              await screenWithOrientation.lock('landscape');
-            } catch (lockErr) {
-              console.warn('Screen orientation lock failed (landscape generic):', lockErr);
-            }
-          }
-        }
-      } else if (document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-    } catch (err) {
-      console.error('Fullscreen API error:', err);
-      setIsFullScreen(!!document.fullscreenElement); 
+    if (isFullScreen) {
+      if (document.fullscreenElement === element) await document.exitFullscreen();
+      setIsFullScreen(false);
+      return;
     }
-  }, []);
+    if (element.requestFullscreen) {
+      try { await element.requestFullscreen(); } catch { /* Use viewport fullscreen. */ }
+    }
+    setIsFullScreen(true);
+  }, [isFullScreen]);
 
   const handleSignupSuccess = useCallback((authResult: AuthResult) => {
     setIsSignupModalOpen(false);
@@ -532,17 +499,30 @@ const AppContent: React.FC = () => {
 
   function openOnlineSection() {
     const enter = () => {
-      if (gameOptions.player2ControlType !== PlayerControlType.ONLINE) {
-        updateGameOptionsAndSave(gameOptions.boardSize, gameOptions.timerSettings, true,
-          gameOptions.player1Profile, gameOptions.player2Profile, gameOptions.themeMode, gameOptions.player2LocalName,
-          PlayerControlType.ONLINE, gameOptions.aiDifficulty, gameOptions.chatNotificationsEnabled);
-      }
+      setOnlineMode(true);
+      setBrowseReplays(false);
       setScreen('board');
     };
     if (gameOptions.player2ControlType !== PlayerControlType.ONLINE && gameController?.gamePhase === GamePhase.PLAYING && gameController.turnCount > 0) {
       openConfirmationModal({title: 'Leave this game?', message: 'Leave the current board to play online?',
         confirmButtonText: 'Play online', onConfirmAction: enter});
     } else enter();
+  }
+
+  function returnToMenu() {
+    const exit = async () => {
+      const leaving = onlineGameSessionId ? leaveOnlineGame() : undefined;
+      setScreen('menu');
+      setIsLobbyScreenVisible(false);
+      setOnlineMode(false);
+      if (document.fullscreenElement === appShellRef.current) await document.exitFullscreen();
+      setIsFullScreen(false);
+      await leaving;
+    };
+    if (onlineGameSessionId && currentDisplayState.gamePhase === GamePhase.PLAYING) {
+      openConfirmationModal({ title: 'Leave online game?', message: 'Return to the menu and leave this match?',
+        confirmButtonText: 'Leave game', onConfirmAction: exit });
+    } else void exit();
   }
 
   const handleBrowseGamesClick = useCallback(async () => {
@@ -557,35 +537,26 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     const applyCurrentTheme = () => {
-      const isDarkMode = gameOptions.themeMode === 'dark' ||
-        (gameOptions.themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const isDarkMode = localGameOptions.themeMode === 'dark' ||
+        (localGameOptions.themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.classList.toggle('dark', isDarkMode);
     };
     applyCurrentTheme(); 
 
-    if (gameOptions.themeMode === 'system') {
+    if (localGameOptions.themeMode === 'system') {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       mediaQuery.addEventListener('change', applyCurrentTheme);
       return () => mediaQuery.removeEventListener('change', applyCurrentTheme);
     }
-  }, [gameOptions.themeMode]);
+  }, [localGameOptions.themeMode]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
-      const isCurrentlyFullScreen = !!document.fullscreenElement;
-      setIsFullScreen(isCurrentlyFullScreen);
-      if (!isCurrentlyFullScreen) {
-        const screenWithOrientation = screen.orientation as ExtendedScreenOrientation;
-        if (screenWithOrientation?.unlock) screenWithOrientation.unlock();
-      }
+      setIsFullScreen(document.fullscreenElement === appShellRef.current);
     };
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      if (document.fullscreenElement) {
-        const screenWithOrientation = screen.orientation as ExtendedScreenOrientation;
-        if (screenWithOrientation?.unlock) screenWithOrientation.unlock();
-      }
     };
   }, []);
 
@@ -618,6 +589,7 @@ const AppContent: React.FC = () => {
   
     const shouldMusicPlay =
       isMusicEnabled &&
+      menuScreen === 'board' && !browseReplays &&
       !currentDisplayState.isReplayActive &&
       !isInWaitingRoom && // Not in waiting room
       gameIsActuallyActive;
@@ -629,6 +601,8 @@ const AppContent: React.FC = () => {
     }
   }, [
     isMusicEnabled,
+    menuScreen,
+    browseReplays,
     currentDisplayState.gamePhase,
     currentDisplayState.isReplayActive,
     isInWaitingRoom,
@@ -640,19 +614,17 @@ const AppContent: React.FC = () => {
   ]);
 
   useEffect(() => {
-    if ( isSoundEffectsEnabled &&
-      currentDisplayState.gamePhase === GamePhase.PLAYING &&
-      !currentDisplayState.isReplayActive &&
-      gameController && 
-      currentDisplayState.turnCount > 0 && 
-      currentDisplayState.turnCount > prevTurnCountRef.current 
-    ) {
-      playClickSound();
+    if (isSoundEffectsEnabled && menuScreen === 'board' && !browseReplays && !currentDisplayState.isReplayActive) {
+      if (currentDisplayState.turnCount > prevTurnCountRef.current) playClickSound();
+      if (prevPhaseRef.current === GamePhase.PLAYING && currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.finalWinnerPlayerColor) {
+        playVictorySound();
+      }
     }
     prevTurnCountRef.current = currentDisplayState.turnCount;
+    prevPhaseRef.current = currentDisplayState.gamePhase;
   }, [
     currentDisplayState.turnCount, currentDisplayState.gamePhase, currentDisplayState.isReplayActive,
-    isSoundEffectsEnabled, playClickSound, gameController
+    currentDisplayState.finalWinnerPlayerColor, isSoundEffectsEnabled, playClickSound, playVictorySound, menuScreen, browseReplays
   ]);
 
 
@@ -691,14 +663,18 @@ const AppContent: React.FC = () => {
   const isOnlineGameActive = gameOptions.player2ControlType === PlayerControlType.ONLINE && !!onlineGameSessionId && currentDisplayState.gamePhase === GamePhase.PLAYING && !isInWaitingRoom;
 
   const showPlayAgainButton = currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.isReplayActive && !isInWaitingRoom && rematchOfferState === RematchOfferState.IDLE;
+  const finishedGame = currentDisplayState.gamePhase === GamePhase.GAME_OVER &&
+    !currentDisplayState.isReplayActive && !browseReplays && currentDisplayState.gameBeingReplayedTimestamp === null
+    ? gameController.getCompletedGameData() : null;
   const showOfferRematchButton = canOfferRematch && currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.isReplayActive && !isInWaitingRoom && gameOptions.player2ControlType === PlayerControlType.ONLINE && !!onlineGameSessionId;
 
-  const showMainGameControls = currentDisplayState.gamePhase === GamePhase.PLAYING && !currentDisplayState.isReplayActive && !needsLoginPromptForOnlinePlay && !isInWaitingRoom;
+  const showMainGameControls = currentDisplayState.gamePhase === GamePhase.PLAYING && !currentDisplayState.isReplayActive && !needsLoginPromptForOnlinePlay && !showOnlineGameInitiationButtons && !isInWaitingRoom && !browseReplays;
   const showFinishedReplayControls = currentDisplayState.gamePhase === GamePhase.GAME_OVER && !currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimestamp !== null;
   const showChat = gameOptions.player2ControlType === PlayerControlType.ONLINE && !!onlineGameSessionId && !isInWaitingRoom && !currentDisplayState.isReplayActive;
   const showGameArea = !needsLoginPromptForOnlinePlay;
 
   const boardDisabledConditions = {
+    isNotPlaying: menuScreen !== 'board' || browseReplays || !!showOnlineGameInitiationButtons,
     isReplayActive: currentDisplayState.isReplayActive,
     isGameOverPhase: currentDisplayState.gamePhase !== GamePhase.PLAYING && !isInWaitingRoom, 
     isSwapActionPending: !!currentDisplayState.swappedCellCoordinate,
@@ -728,12 +704,12 @@ const AppContent: React.FC = () => {
     );
 
   return (
-    <div onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+    <div ref={appShellRef} onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={e => {
         if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
         void importReplay(e.dataTransfer.files[0], true);
-      }} className={`hex-app-shell ${menuScreen === 'board' ? 'show-board' : 'show-menu'} ${menuScreen === 'menu' ? 'menu-only' : ''} min-h-screen flex flex-col items-center justify-center bg-theme-bg-light dark:bg-theme-bg-dark transition-all duration-300 ${isFullScreen ? 'p-0' : 'p-2 sm:p-4'}`}>
+      }} className={`hex-app-shell ${menuScreen === 'board' ? 'show-board' : 'show-menu menu-only'} ${isFullScreen ? 'is-fullscreen' : ''} min-h-screen flex flex-col items-center justify-center bg-theme-bg-light dark:bg-theme-bg-dark ${isFullScreen ? 'p-0' : 'p-2 sm:p-4'}`}>
       {replayError && <p role="alert" className="fixed top-2 left-2 z-50 rounded bg-white p-3 text-red-800">{replayError}</p>}
       {!isFullScreen && menuScreen === 'menu' && <div className="hex-stage">
         <aside className="hex-home" aria-label="Hex menu">
@@ -744,30 +720,29 @@ const AppContent: React.FC = () => {
             { key: 'online', label: 'Online', onClick: openOnlineSection },
             { key: 'replay', label: 'Replay', onClick: showReplays },
             { key: 'help', label: 'Help', onClick: () => setIsHelpModalOpen(true) },
-            { key: 'account', label: 'Account', onClick: () => setRecordsOpen(true) },
+            { key: 'account', label: 'Leaderboard', onClick: () => setRecordsOpen(true) },
             { key: 'play', label: 'Play', onClick: () => { enterGame(); setBrowseReplays(false); setScreen('board'); } },
           ]} />
           <button className="native-account" onClick={() => loggedInUser ? setIsProfileModalOpen(true) : setIsLoginModalOpen(true)}>{loggedInUser ? 'Account' : 'Xlythe sign in'}</button>
         </aside>
       </div>}
       <div
-        ref={gameCardRef}
         className={`hex-game-card ${isFullScreen
-          ? 'fixed inset-0 z-[1000] w-screen h-screen flex flex-col items-stretch justify-center p-0 bg-theme-card-bg-light dark:bg-theme-card-bg-dark rounded-none shadow-none overflow-auto'
+          ? 'relative flex min-h-dvh w-full flex-col items-stretch justify-center bg-theme-card-bg-light dark:bg-theme-card-bg-dark'
           : 'relative bg-theme-card-bg-light dark:bg-theme-card-bg-dark shadow-2xl rounded-xl p-4 sm:p-6 md:p-8 w-full max-w-2xl'
           } transition-all duration-300`}
       >
         <div className="game-header flex items-center mb-1">
-          {!isFullScreen && !currentDisplayState.isReplayActive && <>
+          {!currentDisplayState.isReplayActive && <>
             {!showMainGameControls && (
-              <button className="back-to-menu" aria-label="Back to main menu" title="Back to main menu" onClick={() => setScreen('menu')}>
+              <button className="back-to-menu" aria-label="Back to main menu" title="Back to main menu" onClick={returnToMenu}>
                 <ChevronDownIcon className="w-6 h-6 rotate-90" />
               </button>
             )}
             <h1 className="text-4xl sm:text-5xl font-bold text-theme-text-primary dark:text-theme-icon-dark">Hex</h1>
           </>}
           <div className="game-tools">
-            {!isFullScreen && !currentDisplayState.isReplayActive && <>
+            {!currentDisplayState.isReplayActive && <>
               <button onClick={() => setIsHelpModalOpen(true)} className="p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open Help"><HelpIcon className="w-6 h-6" /></button>
               <button onClick={openSettingsModal} className="p-2 text-theme-icon-light dark:text-theme-icon-dark hover:text-theme-icon-light-hover dark:hover:text-theme-icon-dark-hover transition-colors duration-150 rounded-full hover:bg-theme-button-icon-bg-hover-light dark:hover:bg-theme-button-icon-bg-hover-dark focus:outline-none focus:ring-0" aria-label="Open Settings"><SettingsIcon className="w-6 h-6" /></button>
               {loggedInUser && (
@@ -812,7 +787,7 @@ const AppContent: React.FC = () => {
           <div className="text-center p-8 my-8">
             <h2 className="text-2xl font-semibold mb-4 text-theme-text-primary dark:text-theme-icon-dark">Online Play Requires Login</h2>
             <p className="mb-6 text-theme-text-subtle">Please log in or sign up to challenge an opponent online.</p>
-            <div className="space-x-4">
+            <div className="flex flex-wrap justify-center gap-3">
               <button onClick={() => setIsLoginModalOpen(true)} className="px-6 py-3 bg-theme-button-primary-bg-light hover:bg-theme-button-primary-bg-light-hover dark:bg-theme-button-primary-bg-dark dark:hover:bg-theme-button-primary-bg-dark-hover text-theme-button-primary-text-light dark:text-theme-button-primary-text-dark font-semibold rounded-lg shadow-md hover:shadow-lg transition-all duration-150">Login</button>
               <button onClick={() => setIsSignupModalOpen(true)} className="px-6 py-3 bg-theme-button-secondary-bg-light hover:bg-theme-button-secondary-bg-light-hover dark:bg-theme-button-secondary-bg-dark dark:hover:bg-theme-button-secondary-bg-dark-hover text-theme-button-secondary-text-light dark:text-theme-button-secondary-text-dark font-semibold rounded-lg shadow-md hover:shadow-lg transition-all duration-150">Sign Up</button>
             </div>
@@ -821,17 +796,17 @@ const AppContent: React.FC = () => {
           <WaitingRoomScreen />
         ) : (
           <div className="hex-board-stage" style={{'--turn-color': currentTurnActualColor} as React.CSSProperties}>
-            {!currentDisplayState.isReplayActive && currentDisplayState.gamePhase === GamePhase.PLAYING && (
+            {showMainGameControls && (
               <div className="hex-turn-banner" data-side={displaySide(currentDisplayState.currentPlayerId)} aria-live="polite">
                 <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
-                <strong>{isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
+                <strong>{isAiCurrentlyPlaying ? 'Thinking…' : isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
               </div>
             )}
           <Board
             boardMatrix={visibleBoard}
             onCellClick={(r, c) => {
               const point = displayPoint({r, c});
-              if (!currentDisplayState.isReplayActive) void makeMove(point.r, point.c);
+              if (!boardDisabled) void makeMove(point.r, point.c);
             }}
             disabled={boardDisabled}
             currentPlayer={displaySide(currentDisplayState.currentPlayerId)}
@@ -845,7 +820,6 @@ const AppContent: React.FC = () => {
             player1Color={activePlayer1BoardSideColor}
             player2Color={activePlayer2BoardSideColor}
             currentPlayerActualColor={currentTurnActualColor}
-            isFullScreen={isFullScreen}
           />
           {showMainGameControls && activeTime != null && (
             <div className="board-clock" role="timer" aria-label={`Time left for ${getCurrentTurnParticipantProfile().name}`}>
@@ -853,7 +827,7 @@ const AppContent: React.FC = () => {
               <strong>{formatTime(activeTime)}</strong>
             </div>
           )}
-          <GameControlButtons showMainControls={showMainGameControls && !isFullScreen} isOnlineGameActive={isOnlineGameActive} canUndoLocally={gameController.canUndo()} canResetGame={gameController.canReset()} canRequestOnlineUndo={canRequestOnlineUndo} isOnlineActionLoading={isOnlineActionLoading} onExit={() => setScreen('menu')} onLocalUndo={localUndoMove} onRequestNewGameOrReset={handleRequestNewGameOrReset} onRequestOnlineUndo={requestOnlineUndo} onForfeitGame={handleForfeitGame} canClaimOpponentLoss={!!canClaimOpponentLoss} onClaimOpponentLoss={handleClaimOpponentLoss}>
+          <GameControlButtons showMainControls={showMainGameControls} isOnlineGameActive={isOnlineGameActive} canUndoLocally={gameController.canUndo()} canResetGame={gameController.canReset()} canRequestOnlineUndo={canRequestOnlineUndo} isOnlineActionLoading={isOnlineActionLoading} onExit={returnToMenu} onLocalUndo={localUndoMove} onRequestNewGameOrReset={handleRequestNewGameOrReset} onRequestOnlineUndo={requestOnlineUndo} onForfeitGame={handleForfeitGame} canClaimOpponentLoss={!!canClaimOpponentLoss} onClaimOpponentLoss={handleClaimOpponentLoss}>
             <button className="game-music" onClick={toggleMusicPreference} aria-pressed={isMusicEnabled}
               aria-label={isMusicEnabled ? "Mute background music" : "Unmute background music"}>
               <span className="music-symbol"><MusicNoteIcon className="w-6 h-6" /></span>{isMusicEnabled ? "Music" : "Music off"}
@@ -862,15 +836,16 @@ const AppContent: React.FC = () => {
           </div>
         )}
 
-        {!isFullScreen && showGameArea && !isInWaitingRoom && (
+        {showGameArea && !isInWaitingRoom && (
           <>
-            <div className="mt-10 flex flex-col sm:flex-row justify-center items-center space-y-3 sm:space-y-0 sm:space-x-3 h-auto sm:h-12 relative">
+            <div className="game-after-actions flex flex-wrap justify-center items-center gap-3 relative">
               {showPlayAgainButton && !showOfferRematchButton && (
                 <button onClick={handleRequestNewGameOrReset} className={`px-8 py-3 font-semibold rounded-lg shadow-md hover:shadow-lg transition-all duration-150 ease-in-out focus:outline-none focus:ring-0 bg-theme-button-primary-bg-light hover:bg-theme-button-primary-bg-light-hover dark:bg-theme-button-primary-bg-dark dark:hover:bg-theme-button-primary-bg-dark-hover text-theme-button-primary-text-light dark:text-theme-button-primary-text-dark`}>Play New Game</button>
               )}
               {showOfferRematchButton && (
                 <button onClick={offerRematch} disabled={isOnlineActionLoading || rematchOfferState !== RematchOfferState.IDLE} className={`px-8 py-3 font-semibold rounded-lg shadow-md hover:shadow-lg transition-all duration-150 ease-in-out focus:outline-none focus:ring-0 ${(isOnlineActionLoading || rematchOfferState !== RematchOfferState.IDLE) ? 'bg-gray-400 text-gray-700 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white'}`}>Offer Rematch</button>
               )}
+              {finishedGame && <button type="button" className="replay-import-button" onClick={() => exportReplay(finishedGame)}>Export replay</button>}
               {showPlayAgainButton && showOfferRematchButton && ( 
                 <button onClick={handleRequestNewGameOrReset} className={`px-4 py-2 text-sm font-medium rounded-lg shadow-sm border border-gray-300 dark:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700 text-theme-text-primary dark:text-theme-icon-dark transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-yellow-500 dark:focus:ring-offset-theme-card-bg-dark`}> New Local Game </button>
               )}
@@ -887,11 +862,12 @@ const AppContent: React.FC = () => {
 
             </div>
 
-            {(browseReplays || completedGames.length > 0) && !currentDisplayState.isReplayActive && isReplayListVisible && (
+            {browseReplays && !currentDisplayState.isReplayActive && isReplayListVisible && (
               <div className="hex-replay-anchor">
-              <label>Import replay <input aria-label="Import replay" type="file" accept=".rhex,.json,application/json" onChange={e => {
+              <button type="button" className="replay-import-button" onClick={() => replayInputRef.current?.click()}>Import replay</button>
+              <input ref={replayInputRef} hidden aria-label="Import replay" type="file" accept=".rhex,.json,application/json" onChange={e => {
                 void importReplay(e.target.files?.[0]); e.target.value = '';
-              }} /></label>
+              }} />
 
               <ReplayHistoryList
                 onExport={exportReplay}
@@ -908,7 +884,7 @@ const AppContent: React.FC = () => {
             )}
             {showFinishedReplayControls && (
               <div className="mt-8 w-full max-w-2xl text-center">
-                <button onClick={stopReplayAndShowList} className="text-sm text-theme-link-dark dark:text-theme-link-dark-hover hover:underline">Show Replay List</button>
+                <button onClick={() => { setBrowseReplays(true); stopReplayAndShowList(); }} className="text-sm text-theme-link-dark dark:text-theme-link-dark-hover hover:underline">Show Replay List</button>
               </div>
             )}
           </>
@@ -921,7 +897,7 @@ const AppContent: React.FC = () => {
         <LobbyScreen onClose={() => setIsLobbyScreenVisible(false)} />
       )}
 
-      {!isFullScreen && (
+      {(
         <>
           {!currentDisplayState.isReplayActive && ( 
             <>
@@ -934,27 +910,15 @@ const AppContent: React.FC = () => {
                 currentThemeMode={settingsThemeMode} onThemeChange={(e) => setSettingsThemeMode(e.target.value as ThemeMode)}
                 settingsTimerMode={settingsTimerMode}
                 onTimerModeChange={(e) => {
-                  const newMode = e.target.value as TimerMode;
-                  setSettingsTimerMode(newMode);
-                  if (settingsPlayer2ControlType === PlayerControlType.ONLINE) { 
-                    if (newMode === 'perTurn') { 
-                      setSettingsTimerMode('perGame');
-                      setSettingsDurationPerGame(String(DEFAULT_ONLINE_GAME_DURATION_SECONDS));
-                      setSettingsIncrementSeconds(String(DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS));
-                    } else if (newMode === 'perGame') { 
-                      if (!ALLOWED_ONLINE_GAME_DURATIONS_SECONDS.includes(parseInt(settingsDurationPerGame,10))) setSettingsDurationPerGame(String(DEFAULT_ONLINE_GAME_DURATION_SECONDS));
-                      if (!ALLOWED_INCREMENT_SECONDS.includes(parseInt(settingsIncrementSeconds,10) as typeof ALLOWED_INCREMENT_SECONDS[number])) setSettingsIncrementSeconds(String(DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS));
-                    }
-                  }
+                  setSettingsTimerMode(e.target.value as TimerMode);
                   setSettingsError(null);
                 }}
                 settingsDurationPerTurn={settingsDurationPerTurn} onDurationPerTurnChange={(e) => { setSettingsDurationPerTurn(e.target.value); setSettingsError(null); }}
                 settingsDurationPerGame={settingsDurationPerGame} onDurationPerGameChange={(e) => { setSettingsDurationPerGame(e.target.value); setSettingsError(null); }}
                 settingsIncrementSeconds={settingsIncrementSeconds} onIncrementSecondsChange={(e) => { setSettingsIncrementSeconds(e.target.value); setSettingsError(null); }}
                 settingsChatNotificationsEnabled={settingsChatNotificationsEnabled}
-                onChatNotificationsEnabledChange={(enabled) => setSettingsChatNotificationsEnabled(enabled)}
+                onChatNotificationsEnabledChange={async (enabled) => setSettingsChatNotificationsEnabled(enabled && await requestBrowserNotificationPermission())}
                 browserNotificationPermission={notificationPermission}
-                onRequestBrowserNotificationPermission={requestBrowserNotificationPermission}
                 settingsError={settingsError}
                 minBoardSize={MIN_BOARD_SIZE} maxBoardSize={MAX_BOARD_SIZE}
                 minTimerDurationPerTurn={MIN_TIMER_DURATION_PER_TURN} maxTimerDurationPerTurn={MAX_TIMER_DURATION_PER_TURN}
@@ -966,17 +930,6 @@ const AppContent: React.FC = () => {
                 player2ControlType={settingsPlayer2ControlType}
                 onPlayer2ControlTypeChange={(newControlType: PlayerControlType) => {
                   setSettingsPlayer2ControlType(newControlType);
-                  if (newControlType === PlayerControlType.ONLINE) {
-                    if(!ALLOWED_ONLINE_SIZES.includes(parseInt(settingsInputSize,10) as typeof ALLOWED_ONLINE_SIZES[number])) setSettingsInputSize(String(DEFAULT_ONLINE_BOARD_SIZE));
-                    if (settingsTimerMode === 'perTurn') {
-                      setSettingsTimerMode('perGame');
-                      setSettingsDurationPerGame(String(DEFAULT_ONLINE_GAME_DURATION_SECONDS));
-                      setSettingsIncrementSeconds(String(DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS));
-                    } else if (settingsTimerMode === 'perGame') { 
-                      if (!ALLOWED_ONLINE_GAME_DURATIONS_SECONDS.includes(parseInt(settingsDurationPerGame,10))) setSettingsDurationPerGame(String(DEFAULT_ONLINE_GAME_DURATION_SECONDS));
-                      if (!ALLOWED_INCREMENT_SECONDS.includes(parseInt(settingsIncrementSeconds,10) as typeof ALLOWED_INCREMENT_SECONDS[number])) setSettingsIncrementSeconds(String(DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS));
-                    }
-                  }
                   setSettingsError(null);
                 }}
                 aiDifficulty={settingsAiDifficulty} onAiDifficultyChange={(e) => { setSettingsAiDifficulty(e.target.value as AiDifficulty); setSettingsError(null); }}
