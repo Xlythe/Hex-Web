@@ -49,9 +49,11 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
   const outlineId = useId();
   const rotor = useRef<SVGSVGElement>(null);
   const drag = useRef<DragState | null>(null);
+  const releasedAction = useRef<DragState['action']>(undefined);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0 || drag.current) return;
+    releasedAction.current = undefined;
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - bounds.left - bounds.width / 2;
     const y = event.clientY - bounds.top - bounds.height / 2;
@@ -116,12 +118,18 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
     setSettleDuration(fling ? 2000 * Math.abs((destination - current.rotation) / speed) : 220);
     setRotation(destination);
     drag.current = null;
-    if (!cancelled && !current.moved) current.action?.onClick();
+    if (!cancelled && !current.moved) releasedAction.current = current.action;
   };
 
   return <div className="hex-wheel" aria-label="Main actions"
     onPointerDown={onPointerDown} onPointerMove={onPointerMove}
     onPointerUp={event => settle(event, false)} onPointerCancel={event => settle(event, true)}
+    onClick={event => {
+      if (!event.detail) return;
+      const action = releasedAction.current;
+      releasedAction.current = undefined;
+      action?.onClick();
+    }}
     onLostPointerCapture={event => settle(event, true)}>
     <svg ref={rotor} className="hex-wheel-art" viewBox="-150 -140 300 280"
       style={{ transform: `rotate(${rotation}deg)`, transitionDuration: `${settleDuration}ms` }}>

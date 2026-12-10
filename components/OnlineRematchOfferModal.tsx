@@ -75,7 +75,7 @@ const OnlineRematchOfferModal: React.FC<OnlineRematchOfferModalProps> = ({
     //   (Consider managing z-indices globally via a theme or constants if this becomes common).
     // - `backdrop-blur-sm`: Applies a slight blur to the content behind the modal.
     <div
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-[60] backdrop-blur-sm"
+      className="hex-dialog-overlay fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-[60] backdrop-blur-sm"
       // ARIA attributes for accessibility:
       // - `role="dialog"`: Identifies the element as a dialog.
       // - `aria-modal="true"`: Indicates that the dialog is modal, meaning content outside it is inert.

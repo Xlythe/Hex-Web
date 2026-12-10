@@ -50,7 +50,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
+      className="hex-dialog-overlay fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
       role="dialog" // Identifies the element as a dialog window.
       aria-modal="true" // Indicates that content outside the dialog is inert.
       aria-labelledby="confirmation-modal-title" // Associates the dialog with its title for screen readers.

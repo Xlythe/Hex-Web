@@ -95,7 +95,7 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
             type="button"
             onClick={() => !isDisabled && onColorSelect(color)}
             disabled={isDisabled}
-            className={`color-swatch absolute ${isDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
+            className={`color-swatch absolute ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
             style={{
               color,
               width: hexWidthStyle,
@@ -111,6 +111,10 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
             <svg aria-hidden="true" className="block h-full w-full" viewBox="0 0 26 30">
               <polygon points="13,1.5 24.7,8.25 24.7,21.75 13,28.5 1.3,21.75 1.3,8.25"
                 fill="currentColor" strokeWidth="2.6" />
+              {isDisabled && <>
+                <path d="M6 22L20 8" stroke="#202020" strokeWidth="4.5" strokeLinecap="round" />
+                <path d="M6 22L20 8" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
+              </>}
             </svg>
           </button>
         );

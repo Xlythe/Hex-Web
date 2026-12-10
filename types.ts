@@ -1008,5 +1008,5 @@ export interface OnlinePlayContextType {
   canOfferRematch: boolean;
   // Notification Permission
   notificationPermission: NotificationPermission;
-  requestBrowserNotificationPermission: () => Promise<void>;
+  requestBrowserNotificationPermission: () => Promise<boolean>;
 }

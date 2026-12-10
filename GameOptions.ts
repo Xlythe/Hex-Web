@@ -14,7 +14,6 @@ import {
 import {
   safeStorageGet,
   safeStorageJson,
-  safeStorageRemove,
   safeStorageSet,
 } from './storage';
 
@@ -62,6 +61,7 @@ export class GameOptions {
     public aiDifficulty: AiDifficulty = DEFAULT_AI_DIFFICULTY,
     public chatNotificationsEnabled: boolean = DEFAULT_CHAT_NOTIFICATIONS_ENABLED
   ) {
+    if (this.aiDifficulty === AiDifficulty.TREE) this.aiDifficulty = AiDifficulty.HARD;
     if (this.player2ControlType === PlayerControlType.ONLINE) {
         this.swapRuleEnabled = true;
     }
@@ -252,8 +252,9 @@ export class GameOptions {
         themeMode,
         player2LocalName,
         // Ensure loaded player2ControlType is valid
-        Object.values(PlayerControlType).includes(player2ControlType) ? player2ControlType : DEFAULT_PLAYER_2_CONTROL_TYPE,
-        aiDifficulty,
+        player2ControlType === PlayerControlType.HUMAN || player2ControlType === PlayerControlType.AI
+          ? player2ControlType : DEFAULT_PLAYER_2_CONTROL_TYPE,
+        Object.values(AiDifficulty).includes(aiDifficulty) ? aiDifficulty : DEFAULT_AI_DIFFICULTY,
         chatNotificationsEnabled
     );
     // ensureOnlineSettings is called in constructor, so no need here again
@@ -273,12 +274,14 @@ export class GameOptions {
     safeStorageSet('hexGameThemeMode', this.themeMode);
     safeStorageSet('hexPlayer2LocalName', this.player2LocalName);
     safeStorageSet('hexPlayer2ControlType', this.player2ControlType);
-    if (this.player2ControlType === PlayerControlType.AI) {
-      safeStorageSet('hexAiDifficulty', this.aiDifficulty);
-    } else {
-      safeStorageRemove('hexAiDifficulty'); // Remove if not AI
-    }
+    safeStorageSet('hexAiDifficulty', this.aiDifficulty);
     safeStorageSet(CHAT_NOTIFICATIONS_ENABLED_STORAGE_KEY, JSON.stringify(this.chatNotificationsEnabled));
+  }
+
+  public forOnlinePlay(): GameOptions {
+    return new GameOptions(this.boardSize, { ...this.timerSettings }, true,
+      { ...this.player1Profile }, { ...this.player2Profile }, this.themeMode,
+      this.player2LocalName, PlayerControlType.ONLINE, this.aiDifficulty, this.chatNotificationsEnabled);
   }
 
   /**

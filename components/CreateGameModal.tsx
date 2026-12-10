@@ -169,7 +169,7 @@ const CreateGameModal: React.FC<CreateGameModalProps> = ({
   return (
     // Modal Overlay: covers the screen, allows closing by clicking outside the modal content.
     <div
-      className="fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
+      className="hex-dialog-overlay fixed inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true" // Indicates that interacting with content outside the dialog is prevented.
       aria-labelledby="create-game-modal-title" // Associates the dialog with its title for accessibility.

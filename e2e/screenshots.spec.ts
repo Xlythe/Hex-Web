@@ -50,7 +50,7 @@ const openSettings = async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Game Settings' })).toBeVisible();
 };
 
-const chooseOpponent = async (page: Page, type: 'human' | 'online') => {
+const chooseOpponent = async (page: Page, type: 'human') => {
   await openSettings(page);
   const profilesSection = page.getByRole('button', { name: /Player Profiles/ });
   if ((await profilesSection.getAttribute('aria-expanded')) !== 'true') {
@@ -61,7 +61,11 @@ const chooseOpponent = async (page: Page, type: 'human' | 'online') => {
 };
 
 const configureOnlinePlay = async (page: Page) => {
-  await chooseOpponent(page, 'online');
+  const exit = page.getByRole('button', { name: 'Exit', exact: true });
+  if (await exit.isVisible()) await exit.click();
+  await page.getByRole('button', { name: 'Online', exact: true }).click();
+  const confirm = page.getByRole('button', { name: 'Play online', exact: true });
+  if (await confirm.isVisible()) await confirm.click();
   await expect(
     page.getByRole('heading', { name: 'Online Play Requires Login' }),
   ).toBeVisible();
@@ -71,7 +75,6 @@ const createAccount = async (page: Page, nickname = 'VisualTester') => {
   await page.getByRole('button', { name: 'Sign Up' }).click();
   await page.getByLabel(/Nickname/).fill(nickname);
   await page.getByLabel(/^Password/).fill('correct horse battery staple');
-  await page.getByLabel(/Email/).fill(`${nickname}@example.com`);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Sign Up', exact: true })
@@ -105,6 +108,11 @@ test('local game page', async ({ page }, testInfo) => {
   const ribbon = (await page.locator('.hex-turn-banner').boundingBox())!;
   const board = (await page.locator('.hex-board').boundingBox())!;
   const card = (await page.locator('.hex-game-card').boundingBox())!;
+  if (testInfo.project.name === 'phone-portrait') {
+    expect(ribbon.y + ribbon.height).toBeLessThanOrEqual(board.y);
+    await expect(page.getByRole('group', { name: 'Game actions' })).toBeInViewport({ ratio: 1 });
+    return;
+  }
   const edge = viewport.width > 1024 ? card.x + 1 : 0;
   expect(Math.abs(ribbon.x - edge)).toBeLessThan(1);
   expect(Math.abs(ribbon.x + ribbon.width - (viewport.width - edge))).toBeLessThan(1);
@@ -349,7 +357,7 @@ test('online login-required, login, and signup pages', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Sign Up' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Sign Up for Online Play' }),
+    page.getByRole('heading', { name: 'Create account' }),
   ).toBeVisible();
   await screenshot(page, 'signup');
 });

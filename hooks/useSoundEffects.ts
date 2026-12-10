@@ -2,6 +2,7 @@ import { useRef, useEffect, useCallback } from 'react';
 import { CLICK_SOUND_URL } from '../Constants'; // Assuming CLICK_SOUND_URL is defined in Constants
 
 const MESSAGE_CHIME_SOUND_URL = new URL('../audio/chat.mp3', import.meta.url).href;
+const VICTORY_SOUND_URL = new URL('../audio/victory.wav', import.meta.url).href;
 
 interface UseSoundEffectsProps {
   isGloballyEnabled: boolean; // Controls if sounds play
@@ -10,6 +11,7 @@ interface UseSoundEffectsProps {
 export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => {
   const clickAudioRef = useRef<HTMLAudioElement | null>(null);
   const messageChimeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const victoryAudioRef = useRef<HTMLAudioElement | null>(null);
 
   // Initialize the Audio objects when the component mounts
   useEffect(() => {
@@ -30,6 +32,10 @@ export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => 
     } catch (error) {
       console.error("Error creating message chime audio element:", error);
     }
+    const victoryAudio = new Audio(VICTORY_SOUND_URL);
+    victoryAudio.preload = 'auto';
+    victoryAudio.volume = 0.55;
+    victoryAudioRef.current = victoryAudio;
     
     return () => {
       if (clickAudioRef.current) {
@@ -40,6 +46,8 @@ export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => 
         messageChimeAudioRef.current.pause();
         messageChimeAudioRef.current = null;
       }
+      victoryAudio.pause();
+      victoryAudioRef.current = null;
     };
   }, []);
 
@@ -65,8 +73,16 @@ export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => 
     });
   }, [isGloballyEnabled]);
 
+  const playVictorySound = useCallback(() => {
+    const audio = victoryAudioRef.current;
+    if (!isGloballyEnabled || !audio) return;
+    audio.currentTime = 0;
+    void audio.play().catch(() => { /* Playback may require interaction. */ });
+  }, [isGloballyEnabled]);
+
   return {
     playClickSound,
+    playVictorySound,
     playMessageChimeSound,
     isSoundEffectsEnabled: isGloballyEnabled,
   };

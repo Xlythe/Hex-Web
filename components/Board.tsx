@@ -86,9 +86,6 @@ interface BoardProps {
    * Used for dynamic UI elements like cell hover effects to reflect the active player's color.
    */
   currentPlayerActualColor: string;
-  /** Boolean indicating if the game board is currently displayed in fullscreen mode. */
-  isFullScreen: boolean;
-
 }
 
 // --- Fundamental Pixel Dimensions for Hexagonal Grid Rendering ---
@@ -121,7 +118,6 @@ const Board: React.FC<BoardProps> = ({
   player1Color,
   player2Color,
   currentPlayerActualColor,
-  isFullScreen,
 }) => {
   const boardSize = boardMatrix.length; // Assumes a square board (e.g., 11 for 11x11).
   /** Ref attached to the main wrapper div of the board. Used to measure available space for scaling. */
@@ -212,7 +208,7 @@ const Board: React.FC<BoardProps> = ({
         let availableHeightInWrapperContentBox;
         const parentEl = wRef.parentElement;
 
-        if (!isFullScreen && parentEl) {
+        if (parentEl) {
             const parentStyle = window.getComputedStyle(parentEl);
             const parentClientHeight = parentEl.clientHeight;
             const parentVPadding = (parseFloat(parentStyle.paddingTop) || 0) + (parseFloat(parentStyle.paddingBottom) || 0);
@@ -221,7 +217,7 @@ const Board: React.FC<BoardProps> = ({
             // The boardWrapper itself has padding, so subtract that for the hex grid's content area.
             availableHeightInWrapperContentBox = heightAvailableForBoardWrapper - wrapperPaddingTop - wrapperPaddingBottom;
             if (availableHeightInWrapperContentBox < 0) availableHeightInWrapperContentBox = 0; // Sanity check
-        } else { // Fullscreen or no parent element (fallback to original logic for this case)
+        } else {
             availableHeightInWrapperContentBox = wRef.clientHeight - wrapperPaddingTop - wrapperPaddingBottom;
         }
 
@@ -229,7 +225,7 @@ const Board: React.FC<BoardProps> = ({
         // and controls so players can see the complete board before scrolling.
         if (fillsLandscape) {
           availableHeightInWrapperContentBox = wRef.clientHeight - wrapperPaddingTop - wrapperPaddingBottom;
-        } else if (!isFullScreen && window.innerHeight <= 500) {
+        } else if (window.innerHeight <= 500) {
           availableHeightInWrapperContentBox = Math.max(145, window.innerHeight * .78);
         }
 
@@ -243,13 +239,6 @@ const Board: React.FC<BoardProps> = ({
           newScale = Math.min(scaleBasedOnWidth, scaleBasedOnHeight);
         }
         
-        // Apply an additional scaling adjustment when in fullscreen mode.
-        // This provides some "breathing room" and ensures the board doesn't touch the screen edges.
-        if (isFullScreen) {
-          const scaleAdjustmentFactor = 0.75; // Reduce scale by 25% in fullscreen.
-          newScale *= scaleAdjustmentFactor;
-        }
-
         // Calculate horizontal offset to center the scaled content if there's spare width.
         const scaledContentWidth = originalContentWidth * newScale;
         let newHorizontalOffset = 0;
@@ -294,7 +283,7 @@ const Board: React.FC<BoardProps> = ({
       clearTimeout(timeoutId);
       resizeObserver.disconnect();
     };
-  }, [boardSize, isFullScreen]); // Recalculate if boardSize or fullscreen state changes.
+  }, [boardSize]);
 
   /**
    * Checks if a given cell (r, c) is part of the current winning path.
@@ -312,32 +301,27 @@ const Board: React.FC<BoardProps> = ({
    * This div is scaled using `transform: scale()`.
    * `transformOrigin: 'top left'` ensures scaling behaves predictably from the top-left corner.
    * `visibility` is set to 'hidden' until original dimensions are calculated to prevent flash of unstyled content.
-   * In fullscreen, it's positioned absolutely to allow centering via top/left offsets.
    */
   const scalableContentStyle: React.CSSProperties = {
     transform: `scale(${layoutProps.scale})`,
     transformOrigin: 'top left',
     width: layoutProps.originalWidth > 0 ? `${layoutProps.originalWidth}px` : 'auto',
     height: layoutProps.originalHeight > 0 ? `${layoutProps.originalHeight}px` : 'auto',
-    position: isFullScreen ? 'absolute' : 'relative', // Absolute for fullscreen to use top/left offsets
+    position: 'relative',
     left: layoutProps.horizontalOffset > 0 ? `${layoutProps.horizontalOffset}px` : '0px',
-    top: (isFullScreen || layoutProps.fillsLandscape) && layoutProps.verticalOffset > 0 ? `${layoutProps.verticalOffset}px` : '0px',
+    top: layoutProps.fillsLandscape && layoutProps.verticalOffset > 0 ? `${layoutProps.verticalOffset}px` : '0px',
     visibility: layoutProps.originalWidth > 0 ? 'visible' : 'hidden',
     overflow: 'visible',
   };
 
   /**
    * Dynamic CSS for the main board wrapper (`boardWrapperRef`).
-   * In fullscreen mode, it acts as a simple container.
-   * In non-fullscreen mode, its height is dynamically set to fit the scaled content plus its own padding.
    * `minHeight` provides a fallback if originalHeight is 0 (e.g., during initial render).
    */
   const boardHeight = layoutProps.originalHeight * layoutProps.scale
     + layoutProps.wrapperVerticalPadding
     + (layoutProps.fillsLandscape ? 2 * layoutProps.verticalOffset : 0);
-  const boardWrapperDynamicStyle: React.CSSProperties = isFullScreen ? {
-    // Fullscreen wrapper is just a container; scalableContent positions itself.
-  } : {
+  const boardWrapperDynamicStyle: React.CSSProperties = {
     height: layoutProps.originalHeight > 0
       ? `var(--board-surface-height, ${boardHeight}px)`
       : 'auto',
@@ -346,21 +330,14 @@ const Board: React.FC<BoardProps> = ({
   
   const gridWidth = (layoutProps.originalWidth - 2 * BOARD_INTERNAL_HORIZONTAL_PADDING_PX) * layoutProps.scale;
 
-  // Base CSS classes for the board wrapper.
-  const baseWrapperClasses = "hex-board relative block"; // `relative` for absolute positioning of fullscreen button and scalable content.
-  // Fullscreen specific classes: take full parent dimensions and apply a contrasting background.
-  const fullscreenWrapperClasses = "w-full h-full";
-  // Non-fullscreen classes: self-contained styling with padding, background, rounded corners, and shadow.
-  const nonFullscreenWrapperClasses = "p-3 mx-auto";
-  
   return (
     <div 
       ref={boardWrapperRef} 
-      className={`${baseWrapperClasses} ${isFullScreen ? fullscreenWrapperClasses : nonFullscreenWrapperClasses}`} 
+      className="hex-board relative block p-3 mx-auto"
       style={boardWrapperDynamicStyle}
       aria-label="Game Board Area" // Accessibility: Label for the board container.
     >
-      {currentPlayer === Player.TWO && gridWidth > 0 && !isFullScreen && (
+      {currentPlayer === Player.TWO && gridWidth > 0 && (
         <div className="board-side-ribbon" aria-hidden="true" style={{
           width: gridWidth,
           // Android BoardView centers the two ends one third of the board height from opposite corners.
