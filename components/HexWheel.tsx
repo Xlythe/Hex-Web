@@ -5,7 +5,7 @@ import replayIcon from '../icons/native/history.png';
 import helpIcon from '../icons/native/howtoplay.png';
 import accountIcon from '../icons/native/achievements.png';
 import onlineIcon from '../icons/native/store.png';
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 const icons: Record<string, string> = { play: playIcon, settings: settingsIcon, replay: replayIcon, help: helpIcon, account: accountIcon, online: onlineIcon };
 
@@ -41,15 +41,30 @@ interface DragState {
   velocity: number;
   rotation: number;
   moved: boolean;
+  touchMoveCancelled: boolean;
 }
 
 export const HexWheel: React.FC<Props> = ({ actions }) => {
   const [rotation, setRotation] = useState(0);
   const [settleDuration, setSettleDuration] = useState(0);
   const outlineId = useId();
+  const wheel = useRef<HTMLDivElement>(null);
   const rotor = useRef<SVGSVGElement>(null);
   const drag = useRef<DragState | null>(null);
   const releasedAction = useRef<DragState['action']>(undefined);
+
+  useEffect(() => {
+    const element = wheel.current;
+    if (!element) return;
+    // Firefox for Android can pull to refresh despite touch-action on the wheel.
+    const preventRefresh = (event: TouchEvent) => {
+      if (event.touches.length !== 1 || !event.cancelable) return;
+      event.preventDefault();
+      if (drag.current) drag.current.touchMoveCancelled = true;
+    };
+    element.addEventListener('touchmove', preventRefresh, { passive: false });
+    return () => element.removeEventListener('touchmove', preventRefresh);
+  }, []);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0 || drag.current) return;
@@ -64,7 +79,7 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
     const action = actions.find(item => item.key === key && !item.disabled);
     drag.current = { action, centerX: bounds.left + bounds.width / 2, centerY: bounds.top + bounds.height / 2,
       pointerId: event.pointerId, startX: x, startY: y, lastX: x, lastY: y,
-      lastTime: event.timeStamp, rotation: angle, velocity: 0, moved: false };
+      lastTime: event.timeStamp, rotation: angle, velocity: 0, moved: false, touchMoveCancelled: false };
     setSettleDuration(0);
     setRotation(angle);
     (event.target as Element).setPointerCapture(event.pointerId);
@@ -118,10 +133,14 @@ export const HexWheel: React.FC<Props> = ({ actions }) => {
     setSettleDuration(fling ? 2000 * Math.abs((destination - current.rotation) / speed) : 220);
     setRotation(destination);
     drag.current = null;
-    if (!cancelled && !current.moved) releasedAction.current = current.action;
+    if (!cancelled && !current.moved) {
+      // Cancelling touchmove can suppress the browser click even for a small tap jitter.
+      if (current.touchMoveCancelled) current.action?.onClick();
+      else releasedAction.current = current.action;
+    }
   };
 
-  return <div className="hex-wheel" aria-label="Main actions"
+  return <div ref={wheel} className="hex-wheel" aria-label="Main actions"
     onPointerDown={onPointerDown} onPointerMove={onPointerMove}
     onPointerUp={event => settle(event, false)} onPointerCancel={event => settle(event, true)}
     onClick={event => {
