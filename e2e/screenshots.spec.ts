@@ -110,9 +110,7 @@ test('local game page', async ({ page }, testInfo) => {
   const board = (await page.locator('.hex-board').boundingBox())!;
   const card = (await page.locator('.hex-game-card').boundingBox())!;
   if (testInfo.project.name === 'phone-portrait') {
-    expect(ribbon.y + ribbon.height).toBeLessThanOrEqual(board.y);
     await expect(page.getByRole('group', { name: 'Game actions' })).toBeInViewport({ ratio: 1 });
-    return;
   }
   const edge = viewport.width > 1024 ? card.x + 1 : 0;
   expect(Math.abs(ribbon.x - edge)).toBeLessThan(1);
@@ -126,7 +124,9 @@ test('local Player 2 turn after the opening move', async ({ page }) => {
   await page.getByRole('button', {name: 'Cell R5C5 Empty', exact: true}).click();
   await expect(page.getByRole('button', {name: 'Cell R5C5 Player 1 Piece', exact: true})).toBeVisible();
   await expect(page.locator('.hex-turn-name')).toHaveText('Player 2');
+  await expect(page.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
   await expect(page.locator('.hex-turn-banner strong')).toHaveText('Your turn');
+  await expect(page.locator('.hex-turn-banner')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.locator('.board-side-ribbon')).toHaveCSS('background-color', 'rgb(75, 165, 226)');
   await page.mouse.move(1, 1);
   await screenshot(page, 'local-player-two-turn');
@@ -570,12 +570,8 @@ test.describe('two online clients', () => {
         await expect(client.locator('.board-side-ribbon')).toHaveCSS('background-color', 'rgb(75, 165, 226)');
         await expect(client.getByRole('timer')).toHaveAccessibleName('Time left for ' + names[1]);
         await expect(client.locator('.hex-turn-banner strong')).toHaveText(client === guest ? 'Your turn' : "Opponent's turn");
-        if (testInfo.project.name === 'phone-portrait') {
-          await expect(client.locator('.hex-turn-banner')).toHaveCSS('border-inline-start-color', 'rgb(75, 165, 226)');
-        } else {
-          await expect(client.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
-          await expect(client.locator('.board-side-ribbon')).toBeVisible();
-        }
+        await expect(client.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
+        await expect(client.locator('.board-side-ribbon')).toBeVisible();
         await expect(client.getByText("It's your turn!", {exact: true})).toHaveCount(0);
         await client.mouse.move(1, 1);
         await screenshot(client, client === guest ? 'online-player-two-turn' : 'online-opponent-turn');

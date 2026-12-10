@@ -54,7 +54,7 @@ test('dropping an Android replay on the home screen plays the first stone', asyn
   await expect(page.getByRole('button', {name: 'Open Chat'})).toHaveCount(0);
 });
 
-test('swap changes each player’s edges and preserves the opening stone on screen', async ({page}, testInfo) => {
+test('swap changes each player’s edges and preserves the opening stone on screen', async ({page}) => {
   await page.addInitScript(() => {
     localStorage.setItem('hexGameLastBoardSize', '3');
     localStorage.setItem('hexPlayer2ControlType', 'human');
@@ -65,14 +65,13 @@ test('swap changes each player’s edges and preserves the opening stone on scre
   const tile = (cell: string, owner: string) =>
     page.getByRole('button', {name: 'Cell ' + cell + ' ' + owner});
   const banner = page.locator('.hex-turn-banner');
-  const portrait = testInfo.project.name === 'phone-portrait';
-  const ribbon = portrait ? banner : page.locator('.hex-turn-banner[data-side="1"], .board-side-ribbon:visible');
-  const colorProperty = portrait ? 'border-inline-start-color' : 'background-color';
-  const starter = await banner.locator('span').innerText();
+  const ribbon = page.locator('.hex-turn-banner[data-side="1"], .board-side-ribbon:visible');
+  const colorProperty = 'background-color';
+  const starter = await banner.locator('.hex-turn-name').innerText();
   const firstColor = await ribbon.evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), colorProperty);
   await tile('R1C2', 'Empty').click();
   const secondColor = await ribbon.evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), colorProperty);
-  const responder = await banner.locator('span').innerText();
+  const responder = await banner.locator('.hex-turn-name').innerText();
   await tile('R1C2', 'Player 1 Piece').click();
   await expect(banner).toContainText(starter);
   await expect(ribbon).toHaveCSS(colorProperty, secondColor);

@@ -47,6 +47,7 @@ interface BoardProps {
    * Note: This might differ from the actual participant whose turn it is if roles are swapped.
    */
   currentPlayer: Player;
+  showTurnDirection: boolean;
   /** Boolean indicating if the "swap rule" is currently active in the game. */
   swapRuleEnabled: boolean;
   /** The current turn number of the game (e.g., 1 for the first move, 2 for the second, etc.). */
@@ -108,6 +109,7 @@ const Board: React.FC<BoardProps> = ({
   onCellClick,
   disabled,
   currentPlayer,
+  showTurnDirection,
   swapRuleEnabled,
   turnCount,
   firstGameMoveDetails,
@@ -122,6 +124,41 @@ const Board: React.FC<BoardProps> = ({
   const boardSize = boardMatrix.length; // Assumes a square board (e.g., 11 for 11x11).
   /** Ref attached to the main wrapper div of the board. Used to measure available space for scaling. */
   const boardWrapperRef = useRef<HTMLDivElement>(null);
+  const touchGesture = useRef<{ pointerId: number; turn: number } | null>(null);
+  const [pressedCell, setPressedCell] = useState<Coordinate | null>(null);
+
+  const cellAtPointer = (event: React.PointerEvent<HTMLDivElement>): Coordinate | null => {
+    const cell = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLButtonElement>('button[data-board-row]:enabled');
+    if (!cell || !event.currentTarget.contains(cell)) return null;
+    return { r: Number(cell.dataset.boardRow), c: Number(cell.dataset.boardCol) };
+  };
+
+  const clearTouch = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touchGesture.current?.pointerId !== event.pointerId) return;
+    touchGesture.current = null;
+    setPressedCell(null);
+  };
+
+  const handleTouchStart = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (disabled || (event.pointerType !== 'touch' && event.pointerType !== 'pen') || touchGesture.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    touchGesture.current = { pointerId: event.pointerId, turn: turnCount };
+    setPressedCell(cellAtPointer(event));
+  };
+
+  const handleTouchMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touchGesture.current?.pointerId !== event.pointerId) return;
+    setPressedCell(!disabled && touchGesture.current.turn === turnCount ? cellAtPointer(event) : null);
+  };
+
+  const handleTouchEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touchGesture.current?.pointerId !== event.pointerId) return;
+    const cell = !disabled && touchGesture.current.turn === turnCount ? cellAtPointer(event) : null;
+    clearTouch(event);
+    if (cell) onCellClick(cell.r, cell.c);
+  };
 
   /**
    * State storing layout properties required for responsive scaling and positioning.
@@ -337,7 +374,7 @@ const Board: React.FC<BoardProps> = ({
       style={boardWrapperDynamicStyle}
       aria-label="Game Board Area" // Accessibility: Label for the board container.
     >
-      {currentPlayer === Player.TWO && gridWidth > 0 && (
+      {showTurnDirection && currentPlayer === Player.TWO && gridWidth > 0 && (
         <div className="board-side-ribbon" aria-hidden="true" style={{
           width: gridWidth,
           // Android BoardView centers the two ends one third of the board height from opposite corners.
@@ -345,7 +382,22 @@ const Board: React.FC<BoardProps> = ({
         }} />
       )}
       {/* This div is the one that gets scaled. It contains the hex grid. */}
-      <div style={scalableContentStyle} role="grid" aria-rowcount={boardSize} aria-colcount={boardSize}>
+      <div
+        style={{ ...scalableContentStyle, touchAction: disabled ? undefined : 'none' }}
+        role="grid"
+        aria-rowcount={boardSize}
+        aria-colcount={boardSize}
+        onPointerDown={handleTouchStart}
+        onPointerMove={handleTouchMove}
+        onPointerUp={handleTouchEnd}
+        onPointerCancel={clearTouch}
+        onLostPointerCapture={clearTouch}
+        onClickCapture={event => {
+          if (event.nativeEvent instanceof PointerEvent && ['touch', 'pen'].includes(event.nativeEvent.pointerType)) {
+            event.stopPropagation();
+          }
+        }}
+      >
         {/* Container for the actual hexagonal grid cells. Includes internal padding. */}
         <div style={{ 
             display: 'flex', 
@@ -378,6 +430,7 @@ const Board: React.FC<BoardProps> = ({
                       value={cellValue}
                       onClick={() => onCellClick(rowIndex, colIndex)}
                       baseDisabled={disabled}
+                      pressed={pressedCell?.r === rowIndex && pressedCell.c === colIndex}
                       currentPlayer={currentPlayer} // Board side current player
                       rowIndex={rowIndex}
                       colIndex={colIndex}

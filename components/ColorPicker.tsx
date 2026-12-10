@@ -1,6 +1,6 @@
 
 import { COLOR_PALETTE, COLOR_NAMES } from '../Constants';
-import React from 'react';
+import React, { useId } from 'react';
 
 interface ColorPickerProps {
   /** Array of colors to display. Expected to have at least 7 colors for the default layout. */
@@ -29,6 +29,7 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
   onColorSelect,
   size = 'sm', // Default to small size
 }) => {
+  const hatchId = useId();
   // Define dimensions based on the size prop.
   const baseHeightPx = size === 'sm' ? 30 : 40;
   const hexHeightStyle = `${baseHeightPx}px`;
@@ -85,6 +86,7 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
       {colorsToDisplay.map((color, index) => {
         const isSelected = color === selectedColor;
         const isDisabled = color === disabledColor;
+        const patternId = `${hatchId}-${index}`;
         const position = hexPositions[index]; 
 
         if (!position) return null; 
@@ -109,12 +111,17 @@ const ColorPicker: React.FC<ColorPickerProps> = ({
             role="radio"
           >
             <svg aria-hidden="true" className="block h-full w-full" viewBox="0 0 26 30">
+              {isDisabled && (
+                <defs>
+                  <pattern id={patternId} width="5" height="5" patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(45)" stroke="none">
+                    <rect width="5" height="5" fill="currentColor" />
+                    <rect width="1.8" height="5" fill="black" fillOpacity="0.55" />
+                  </pattern>
+                </defs>
+              )}
               <polygon points="13,1.5 24.7,8.25 24.7,21.75 13,28.5 1.3,21.75 1.3,8.25"
-                fill="currentColor" strokeWidth="2.6" />
-              {isDisabled && <>
-                <path d="M6 22L20 8" stroke="#202020" strokeWidth="4.5" strokeLinecap="round" />
-                <path d="M6 22L20 8" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
-              </>}
+                fill={isDisabled ? `url(#${patternId})` : 'currentColor'} strokeWidth="2.6" />
             </svg>
           </button>
         );

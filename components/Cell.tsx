@@ -19,6 +19,7 @@ interface CellProps {
   onClick: () => void;
   /** Boolean indicating if the cell interaction is fundamentally disabled (e.g., game over, replay mode). */
   baseDisabled: boolean;
+  pressed: boolean;
   /** The Player enum (Player.ONE or Player.TWO) indicating the *board side* whose turn it currently is. Used for hover previews and swap logic. */
   currentPlayer: Player;
   /** The row index of this cell on the board. */
@@ -69,6 +70,7 @@ const Cell: React.FC<CellProps> = ({
   value,
   onClick,
   baseDisabled,
+  pressed,
   currentPlayer,
   rowIndex,
   colIndex,
@@ -122,7 +124,6 @@ const Cell: React.FC<CellProps> = ({
       cellClasses += ' cursor-pointer';
       hoverClassName = 'hex-cell-swappable-hoverable';
       (cellStyle as any)['--swappable-cell-hover-overlay-bg'] = currentPlayerActualColor;
-      (cellStyle as any)['--swappable-cell-hover-overlay-opacity'] = '0.7';
     } else {
       cellClasses += ' cursor-default';
     }
@@ -138,7 +139,6 @@ const Cell: React.FC<CellProps> = ({
       cellClasses += ' cursor-pointer';
       hoverClassName = 'hex-cell-swappable-hoverable';
       (cellStyle as any)['--swappable-cell-hover-overlay-bg'] = currentPlayerActualColor;
-      (cellStyle as any)['--swappable-cell-hover-overlay-opacity'] = '0.7';
     } else {
       cellClasses += ' cursor-default';
     }
@@ -183,6 +183,9 @@ const Cell: React.FC<CellProps> = ({
     <button
       onClick={onClick}
       disabled={finalDisabled}
+      data-board-row={rowIndex}
+      data-board-col={colIndex}
+      data-preview={pressed && !finalDisabled ? 'true' : undefined}
       className={`${cellClasses} ${hoverClassName}`}
       style={cellStyle}
       aria-label={`Cell R${rowIndex + 1}C${colIndex + 1} ${value ? (value === Player.ONE ? 'Player 1 Piece' : 'Player 2 Piece') : (isPotentiallySwappableCell ? 'Swappable by current player' : 'Empty')}`}

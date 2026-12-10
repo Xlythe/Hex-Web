@@ -127,7 +127,7 @@ const OnlineRematchOfferModal: React.FC<OnlineRematchOfferModalProps> = ({
             type="button"
             onClick={onAccept}
             disabled={isResponding} // Disable button if an action is already in progress.
-            className="px-4 py-2 text-sm font-medium rounded-lg shadow-sm text-theme-button-primary-text-light dark:text-theme-button-primary-text-dark bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 transition-colors disabled:opacity-50"
+            className="hex-dialog-primary px-4 py-2 text-sm font-medium rounded-lg shadow-sm transition-colors disabled:opacity-50"
           >
             {acceptButtonText}
           </button>

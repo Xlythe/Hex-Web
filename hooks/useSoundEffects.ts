@@ -18,7 +18,7 @@ export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => 
     try {
       const clickAudio = new Audio(CLICK_SOUND_URL);
       clickAudio.preload = 'auto'; 
-      clickAudio.volume = 0.5; 
+      clickAudio.volume = 0.85;
       clickAudioRef.current = clickAudio;
     } catch (error) {
       console.error("Error creating click sound audio element:", error);
@@ -52,7 +52,7 @@ export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => 
   }, []);
 
   const playClickSound = useCallback(() => {
-    if (!isGloballyEnabled || !clickAudioRef.current) {
+    if (!clickAudioRef.current) {
       return;
     }
     const audio = clickAudioRef.current;
@@ -60,7 +60,7 @@ export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => 
     audio.play().catch(error => {
       console.warn("Click sound play failed:", error);
     });
-  }, [isGloballyEnabled]);
+  }, []);
 
   const playMessageChimeSound = useCallback(() => {
     if (!isGloballyEnabled || !messageChimeAudioRef.current) {
