@@ -34,7 +34,7 @@ export function useSoundEffects() {
     if (!event.isTrusted || typeof AudioContext === 'undefined') return;
     try {
       // Unlock during a trusted input event, before the move or its server response.
-      const audio = player.current ??= { context: new AudioContext(), buffers: new Map() };
+      const audio: SoundPlayer = player.current ??= { context: new AudioContext(), buffers: new Map() };
       if (audio.context.state !== 'running') audio.ready = audio.context.resume().catch(() => {});
       for (const effect of [stone, chat, victory]) void loadSound(audio.context, audio.buffers, effect.url);
     } catch (error) {
