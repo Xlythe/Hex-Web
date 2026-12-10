@@ -19,8 +19,6 @@ import {
   DEFAULT_ONLINE_GAME_DURATION_SECONDS,
   DEFAULT_ONLINE_TIMER_INCREMENT_SECONDS,
 } from '../Constants';
-import { useSoundEffects } from '../hooks/useSoundEffects'; // Added
-import { useBackgroundMusic } from '../hooks/useBackgroundMusic'; // Added
 
 /**
  * @file WaitingRoomScreen.tsx
@@ -93,7 +91,7 @@ const GameSettingItem = <T extends string | number>({
   );
 };
 
-const WaitingRoomScreen: React.FC = () => {
+const WaitingRoomScreen: React.FC<{ playMessageChimeSound: () => void }> = ({ playMessageChimeSound }) => {
   // --- Hooks ---
   const {
     onlineGameServer, onlineGameSessionId, waitingRoomData,
@@ -108,8 +106,6 @@ const WaitingRoomScreen: React.FC = () => {
     leaveOnlineGame     
   } = useOnlinePlay();
   const { loggedInUser } = useAuth(); 
-  const { isMusicEnabled } = useBackgroundMusic(); 
-  const { isSoundEffectsEnabled, playMessageChimeSound } = useSoundEffects({ isGloballyEnabled: isMusicEnabled }); 
 
   // --- Local State ---
   const [isChatMaximized, setIsChatMaximized] = useState(false); 
@@ -442,7 +438,6 @@ const WaitingRoomScreen: React.FC = () => {
             isMaximized={isChatMaximized} 
             onToggleMaximized={() => setIsChatMaximized(open => !open)}
             isLoading={isOnlineActionLoading} 
-            soundEffectsEnabled={isSoundEffectsEnabled}
             playMessageChimeSound={playMessageChimeSound}
           />
       </div>

@@ -1,89 +1,75 @@
-import { useRef, useEffect, useCallback } from 'react';
-import { CLICK_SOUND_URL } from '../Constants'; // Assuming CLICK_SOUND_URL is defined in Constants
+import { useCallback, useEffect, useRef, type SyntheticEvent } from 'react';
+import { CLICK_SOUND_URL } from '../Constants';
 
-const MESSAGE_CHIME_SOUND_URL = new URL('../audio/chat.mp3', import.meta.url).href;
-const VICTORY_SOUND_URL = new URL('../audio/victory.wav', import.meta.url).href;
+const stone = { url: CLICK_SOUND_URL, volume: 1.8 };
+const chat = { url: new URL('../audio/chat.mp3', import.meta.url).href, volume: 0.6 };
+const victory = { url: new URL('../audio/victory.wav', import.meta.url).href, volume: 1.7 };
 
-interface UseSoundEffectsProps {
-  isGloballyEnabled: boolean; // Controls if sounds play
+interface SoundPlayer {
+  context: AudioContext;
+  buffers: Map<string, Promise<AudioBuffer | null>>;
+  ready?: Promise<void>;
 }
 
-export const useSoundEffects = ({ isGloballyEnabled }: UseSoundEffectsProps) => {
-  const clickAudioRef = useRef<HTMLAudioElement | null>(null);
-  const messageChimeAudioRef = useRef<HTMLAudioElement | null>(null);
-  const victoryAudioRef = useRef<HTMLAudioElement | null>(null);
+function loadSound(context: AudioContext, buffers: Map<string, Promise<AudioBuffer | null>>, url: string) {
+  const existing = buffers.get(url);
+  if (existing) return existing;
 
-  // Initialize the Audio objects when the component mounts
-  useEffect(() => {
-    try {
-      const clickAudio = new Audio(CLICK_SOUND_URL);
-      clickAudio.preload = 'auto'; 
-      clickAudio.volume = 0.85;
-      clickAudioRef.current = clickAudio;
-    } catch (error) {
-      console.error("Error creating click sound audio element:", error);
-    }
+  const buffer = fetch(url).then(response => {
+    if (!response.ok) throw new Error(`Sound request returned ${response.status}`);
+    return response.arrayBuffer();
+  }).then(bytes => context.decodeAudioData(bytes)).catch(error => {
+    buffers.delete(url);
+    console.warn('Unable to load Hex sound effect:', error);
+    return null;
+  });
+  buffers.set(url, buffer);
+  return buffer;
+}
 
+export function useSoundEffects() {
+  const player = useRef<SoundPlayer | null>(null);
+
+  const unlockSounds = useCallback((event: SyntheticEvent) => {
+    if (!event.isTrusted || typeof AudioContext === 'undefined') return;
     try {
-      const chimeAudio = new Audio(MESSAGE_CHIME_SOUND_URL);
-      chimeAudio.preload = 'auto';
-      chimeAudio.volume = 0.6; // Slightly different volume for chime if desired
-      messageChimeAudioRef.current = chimeAudio;
+      // Unlock during a trusted input event, before the move or its server response.
+      const audio: SoundPlayer = player.current ??= { context: new AudioContext(), buffers: new Map() };
+      if (audio.context.state !== 'running') audio.ready = audio.context.resume().catch(() => {});
+      for (const effect of [stone, chat, victory]) void loadSound(audio.context, audio.buffers, effect.url);
     } catch (error) {
-      console.error("Error creating message chime audio element:", error);
+      console.warn('Unable to start Hex sound effects:', error);
     }
-    const victoryAudio = new Audio(VICTORY_SOUND_URL);
-    victoryAudio.preload = 'auto';
-    victoryAudio.volume = 0.55;
-    victoryAudioRef.current = victoryAudio;
-    
-    return () => {
-      if (clickAudioRef.current) {
-        clickAudioRef.current.pause();
-        clickAudioRef.current = null;
-      }
-      if (messageChimeAudioRef.current) {
-        messageChimeAudioRef.current.pause();
-        messageChimeAudioRef.current = null;
-      }
-      victoryAudio.pause();
-      victoryAudioRef.current = null;
-    };
   }, []);
 
-  const playClickSound = useCallback(() => {
-    if (!clickAudioRef.current) {
-      return;
-    }
-    const audio = clickAudioRef.current;
-    audio.currentTime = 0; 
-    audio.play().catch(error => {
-      console.warn("Click sound play failed:", error);
+  useEffect(() => () => {
+    const audio = player.current;
+    player.current = null;
+    if (audio) void audio.context.close().catch(() => {});
+  }, []);
+
+  const play = useCallback((effect: typeof stone, delay = 0) => {
+    const audio = player.current;
+    if (!audio) return;
+    const { context, buffers } = audio;
+    void Promise.all([loadSound(context, buffers, effect.url), audio.ready]).then(([buffer]) => {
+      if (!buffer || player.current !== audio || context.state !== 'running') return;
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = effect.volume;
+      source.connect(gain).connect(context.destination);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start(context.currentTime + delay);
     });
   }, []);
 
-  const playMessageChimeSound = useCallback(() => {
-    if (!isGloballyEnabled || !messageChimeAudioRef.current) {
-      return;
-    }
-    const audio = messageChimeAudioRef.current;
-    audio.currentTime = 0;
-    audio.play().catch(error => {
-      console.warn("Message chime play failed:", error);
-    });
-  }, [isGloballyEnabled]);
+  const playClickSound = useCallback(() => play(stone), [play]);
+  const playVictorySound = useCallback(() => play(victory, 0.1), [play]);
+  const playMessageChimeSound = useCallback(() => play(chat), [play]);
 
-  const playVictorySound = useCallback(() => {
-    const audio = victoryAudioRef.current;
-    if (!isGloballyEnabled || !audio) return;
-    audio.currentTime = 0;
-    void audio.play().catch(() => { /* Playback may require interaction. */ });
-  }, [isGloballyEnabled]);
-
-  return {
-    playClickSound,
-    playVictorySound,
-    playMessageChimeSound,
-    isSoundEffectsEnabled: isGloballyEnabled,
-  };
-};
+  return { unlockSounds, playClickSound, playVictorySound, playMessageChimeSound };
+}

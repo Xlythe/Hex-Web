@@ -47,8 +47,9 @@
 .hex-home { color: #fff; text-align: center; }
 .hex-home-intro { font-size: 3.1rem; font-weight: 300; letter-spacing: .08em; line-height: 1; }
 .hex-home-subtitle { display: block; margin-top: .55rem; font-size: .75rem; font-weight: 600; letter-spacing: .24em; color: #d5d5d5; }
-.hex-wheel { container-type: inline-size; position: relative; width: min(calc(100vw - 2.5rem), 69dvh, 35rem); aspect-ratio: 300 / 280; margin: 1.5rem auto 0; filter: drop-shadow(12px 16px 0 #232323); transition: transform 0ms cubic-bezier(.15,.7,.25,1); touch-action: pan-y pinch-zoom; }
+.hex-wheel { container-type: inline-size; position: relative; width: min(calc(100vw - 2.5rem), 69dvh, 35rem); aspect-ratio: 300 / 280; margin: 1.5rem auto 0; filter: drop-shadow(12px 16px 0 #232323); transition: transform 0ms cubic-bezier(.15,.7,.25,1); touch-action: pinch-zoom; pointer-events: none; }
 .hex-wheel-art { width: 100%; height: 100%; }
+.hex-wheel-face { pointer-events: auto; }
 .hex-wheel-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #333; font-size: 10cqi; font-weight: 300; }
 .hex-home-caption { max-width: 15rem; margin: 1.5rem auto 0; font-size: .95rem; color: #d1d1d1; line-height: 1.45; }
 
@@ -151,6 +152,19 @@
 }
 
 .hex-cell-face { width: 100%; height: 100%; fill: currentColor; pointer-events: none; }
+.hex-victory-stone .hex-cell-face { transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .hex-victory-result { animation: hex-victory-reveal 520ms ease-out; }
+  .hex-victory-stone .hex-cell-face { animation: hex-victory-wave 560ms ease-out var(--victory-delay); }
+}
+@keyframes hex-victory-reveal {
+  from { opacity: 0; translate: 0 .35em; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes hex-victory-wave {
+  0%, 100% { scale: 1; fill: currentColor; }
+  40% { scale: 1.14; fill: color-mix(in srgb, currentColor 48%, white); }
+}
 .hex-cell--empty .hex-cell-face { fill: white; }
 .hex-cell:not(.hex-cell--empty) polygon { stroke: #fff; stroke-width: 3; }
 .hex-cell-empty-hoverable:enabled:is([data-preview], :focus-visible) .hex-cell-face { fill: var(--empty-cell-hover-bg); }
