@@ -514,7 +514,7 @@ test('home menu wheel hover and records dismissal', async ({page, isMobile}) => 
   const close = page.getByRole('button', {name: 'Close leaderboard'});
   const bounds = (await close.boundingBox())!;
   expect(Math.min(bounds.height, bounds.width)).toBeGreaterThanOrEqual(44);
-  await page.getByRole('heading', {name: 'Player records'}).click();
+  await page.getByRole('heading', {name: 'Leaderboard'}).click();
   await expect(close).toBeVisible();
   await page.mouse.click(1, 1);
   await expect(close).toHaveCount(0);
@@ -570,8 +570,12 @@ test.describe('two online clients', () => {
         await expect(client.locator('.board-side-ribbon')).toHaveCSS('background-color', 'rgb(75, 165, 226)');
         await expect(client.getByRole('timer')).toHaveAccessibleName('Time left for ' + names[1]);
         await expect(client.locator('.hex-turn-banner strong')).toHaveText(client === guest ? 'Your turn' : "Opponent's turn");
-        await expect(client.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
-        await expect(client.locator('.board-side-ribbon')).toBeVisible();
+        if (testInfo.project.name === 'phone-portrait') {
+          await expect(client.locator('.hex-turn-banner')).toHaveCSS('border-inline-start-color', 'rgb(75, 165, 226)');
+        } else {
+          await expect(client.locator('.hex-turn-name')).toHaveCSS('text-align', 'right');
+          await expect(client.locator('.board-side-ribbon')).toBeVisible();
+        }
         await expect(client.getByText("It's your turn!", {exact: true})).toHaveCount(0);
         await client.mouse.move(1, 1);
         await screenshot(client, client === guest ? 'online-player-two-turn' : 'online-opponent-turn');

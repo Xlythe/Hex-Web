@@ -511,12 +511,13 @@ const AppContent: React.FC = () => {
 
   function returnToMenu() {
     const exit = async () => {
-      if (onlineGameSessionId) await leaveOnlineGame();
-      if (document.fullscreenElement === appShellRef.current) await document.exitFullscreen();
-      setIsFullScreen(false);
+      const leaving = onlineGameSessionId ? leaveOnlineGame() : undefined;
+      setScreen('menu');
       setIsLobbyScreenVisible(false);
       setOnlineMode(false);
-      setScreen('menu');
+      if (document.fullscreenElement === appShellRef.current) await document.exitFullscreen();
+      setIsFullScreen(false);
+      await leaving;
     };
     if (onlineGameSessionId && currentDisplayState.gamePhase === GamePhase.PLAYING) {
       openConfirmationModal({ title: 'Leave online game?', message: 'Return to the menu and leave this match?',
