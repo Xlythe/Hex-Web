@@ -705,7 +705,8 @@ const AppContent: React.FC = () => {
     );
 
   return (
-    <div ref={appShellRef} onPointerUpCapture={unlockSounds} onClickCapture={unlockSounds} onKeyDownCapture={unlockSounds}
+    <div ref={appShellRef} onPointerUpCapture={unlockSounds} onTouchEndCapture={unlockSounds}
+      onClickCapture={unlockSounds} onKeyDownCapture={unlockSounds}
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={e => {
         if (!e.dataTransfer.types.includes('Files')) return;

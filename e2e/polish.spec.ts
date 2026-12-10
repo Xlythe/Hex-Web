@@ -16,11 +16,17 @@ test('only the painted wheel captures vertical touch drags', async ({ page, cont
   expect(await page.evaluate(hitTest, onWheel)).toBe(true);
   if (!hasTouch) return;
 
+  await page.evaluate(() => {
+    document.addEventListener('touchmove', event => {
+      document.documentElement.dataset.wheelCancelledTouch = String(event.defaultPrevented);
+    }, { once: true });
+  });
   const input = await context.newCDPSession(page);
   await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [onWheel] });
   await input.send('Input.dispatchTouchEvent', {
     type: 'touchMove', touchPoints: [{ x: onWheel.x, y: onWheel.y + box.height / 4 }],
   });
+  await expect(page.locator('html')).toHaveAttribute('data-wheel-cancelled-touch', 'true');
   await expect(wheel).toHaveAttribute('data-dragging', 'true');
   await expect(wheel.locator('svg')).not.toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
   await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
