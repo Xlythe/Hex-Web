@@ -4,6 +4,8 @@ test('the wheel leaves vertical scrolling and pull-to-refresh to the browser', a
   await page.goto('/');
   await expect(page.locator('.hex-wheel')).toHaveCSS('touch-action', 'pan-y pinch-zoom');
   await expect(page.locator('html')).toHaveCSS('overscroll-behavior-y', 'auto');
+  await expect(page.locator('html')).not.toHaveCSS('overflow-y', 'hidden');
+  await expect(page.locator('#root')).toHaveCSS('overflow-y', 'visible');
 });
 
 test('backing out of online signup preserves the local opponent', async ({ page }) => {
