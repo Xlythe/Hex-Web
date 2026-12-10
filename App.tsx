@@ -614,9 +614,9 @@ const AppContent: React.FC = () => {
   ]);
 
   useEffect(() => {
-    if (isSoundEffectsEnabled && menuScreen === 'board' && !browseReplays && !currentDisplayState.isReplayActive) {
+    if (menuScreen === 'board' && !browseReplays && !currentDisplayState.isReplayActive) {
       if (currentDisplayState.turnCount > prevTurnCountRef.current) playClickSound();
-      if (prevPhaseRef.current === GamePhase.PLAYING && currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.finalWinnerPlayerColor) {
+      if (isSoundEffectsEnabled && prevPhaseRef.current === GamePhase.PLAYING && currentDisplayState.gamePhase === GamePhase.GAME_OVER && currentDisplayState.finalWinnerPlayerColor) {
         playVictorySound();
       }
     }
@@ -642,6 +642,7 @@ const AppContent: React.FC = () => {
   const swapped = currentDisplayState.turnCount > 1 &&
     board.reduce((count, row) => count + row.filter(cell => cell !== null).length, 0) === currentDisplayState.turnCount - 1;
   const displaySide = (side: Player) => swapped ? (side === Player.ONE ? Player.TWO : Player.ONE) : side;
+  const currentTurnSide = displaySide(currentDisplayState.currentPlayerId);
   const displayPoint = (point: { r: number; c: number }) => swapped ? { r: point.c, c: point.r } : point;
   const visibleBoard = swapped ? board.map((row, r) => row.map((_, c) => {
     const side = board[c][r];
@@ -797,9 +798,10 @@ const AppContent: React.FC = () => {
         ) : (
           <div className="hex-board-stage" style={{'--turn-color': currentTurnActualColor} as React.CSSProperties}>
             {showMainGameControls && (
-              <div className="hex-turn-banner" data-side={displaySide(currentDisplayState.currentPlayerId)} aria-live="polite">
+              <div className="hex-turn-banner" data-side={currentTurnSide} aria-live="polite">
                 <span className="hex-turn-name">{getCurrentTurnParticipantProfile().name}</span>
                 <strong>{isAiCurrentlyPlaying ? 'Thinking…' : isOnlineGameActive && currentDisplayState.currentPlayerId !== gameController.getEffectiveLocalPlayerSide() ? "Opponent's turn" : 'Your turn'}</strong>
+                <span className="hex-turn-direction">{currentTurnSide === Player.ONE ? 'Connect left to right' : 'Connect top to bottom'}</span>
               </div>
             )}
           <Board
@@ -809,7 +811,8 @@ const AppContent: React.FC = () => {
               if (!boardDisabled) void makeMove(point.r, point.c);
             }}
             disabled={boardDisabled}
-            currentPlayer={displaySide(currentDisplayState.currentPlayerId)}
+            currentPlayer={currentTurnSide}
+            showTurnDirection={showMainGameControls}
             swapRuleEnabled={currentDisplayState.isReplayActive && currentDisplayState.gameBeingReplayedTimestamp ? currentDisplayState.gameBeingReplayedSwapRule : gameController.options.swapRuleEnabled}
             turnCount={currentDisplayState.turnCount}
             firstGameMoveDetails={currentDisplayState.firstGameMoveDetails}
